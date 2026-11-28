@@ -131,7 +131,7 @@
     "repoHome": "home directory",
     "autoUpdate": {
       "off": "off",
-      "minor": "only v{major}.x (recommended)",
+      "minor": "minor and patches (recommended)",
       "all": "all new versions"
     },
     "dumpRetention": "{h} hourly · {d} daily"

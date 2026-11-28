@@ -1,4 +1,3 @@
-import { VERSION } from "../constants.ts";
 import { t } from "../i18n/index.ts";
 import { clock, shiftTime } from "../lib/format.ts";
 import type { Opt } from "../ui/widgets/choice.ts";
@@ -22,8 +21,7 @@ export const dumpRetentionLabel = (s: Settings) =>
 export const settingsSummary = (s = S()) =>
   t("labels.settingsSummary", { time: clock(s.backupTime), retention: retentionLabel(s), scan: scanLabel(s) });
 
-export const autoUpdateLabel = (m: Settings["autoUpdate"]) =>
-  m === "minor" ? t("labels.autoUpdate.minor", { major: VERSION.split(".")[0]! }) : t(`labels.autoUpdate.${m}` as const);
+export const autoUpdateLabel = (m: Settings["autoUpdate"]) => t(`labels.autoUpdate.${m}` as const);
 
 export const mailModeLabel =(m: MailCfg["mode"]) => t(`labels.mailMode.${m}` as const);
 
