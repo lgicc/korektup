@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { createPrivateKey } from "node:crypto";
 import { REPO, ROOT, defaultKeyPath, signRelease } from "./sign-release.mjs";
+import { ding } from "./ding.mjs";
 
 const die = (msg) => {
   console.error(`✘ ${msg}`);
@@ -101,3 +102,4 @@ try {
 } catch (e) {
   die(`${e.message}\n  the draft is still there, retry with: bun scripts/sign-release.mjs ${tag}`);
 }
+ding();
