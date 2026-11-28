@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 
 /** Must match `version` in package.json (checked by a test and the release workflow). */
-export const VERSION = "0.2.5";
+export const VERSION = "0.2.6";
 export const REPO = "lgicc/korektup";
 
 const DEV_RAW = (process.env.DEV ?? "").trim().toLowerCase();

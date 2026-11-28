@@ -1,6 +1,6 @@
 {
   "name": "korektup",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "type": "module",
   "description": "Interactive TUI that sets up encrypted restic backups of a Coolify server to a Hetzner Storage Box",
