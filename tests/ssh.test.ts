@@ -1,9 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { setConfig } from "../src/config/store.ts";
 import { HETZNER_FINGERPRINTS } from "../src/constants.ts";
-import { buildSshBlock, mergeSshConfig, parseFingerprints, sshBlock } from "../src/services/ssh.ts";
+import { buildSshBlock, configIdentityFiles, mergeSshConfig, parseFingerprints, sshBlock } from "../src/services/ssh.ts";
 
 const prep = () => setConfig({ host: "u1.your-storagebox.de", user: "u1", port: 23, repoPath: "restic-coolify" });
+
+test("configIdentityFiles", () => {
+  const cfgText = [
+    "Host box",
+    "  IdentityFile ~/.ssh/keys/box_ed25519",
+    "  identityfile=\"/opt/keys/hetzner\"",
+    "  IdentityFile %d/.ssh/other # comment",
+    "  User u1",
+  ].join("\n");
+  expect(configIdentityFiles(cfgText)).toEqual(["/root/.ssh/keys/box_ed25519", "/opt/keys/hetzner", "/root/.ssh/other"]);
+});
 
 describe("host key", () => {
   test("parseFingerprints + Hetzner list", () => {

@@ -138,11 +138,14 @@ export async function ensureHostKey() {
   record(t("services.ssh.recordHostKey", { host: cfg.host! }));
 }
 
-async function loginWorks(key: string, box: { host?: string; user?: string; port?: number } = cfg): Promise<boolean> {
+type Box = { host?: string; user?: string; port?: number };
+
+async function loginWorks(key: string, box: Box = cfg, knownHosts?: string): Promise<boolean> {
   if (!box.host || !box.user || !existsSync(key) || !which("ssh")) return false;
   const r = await run("ssh", [
     "-i", key, "-p", String(box.port ?? 23),
     "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
+    ...(knownHosts ? ["-o", `UserKnownHostsFile=${knownHosts}`] : []),
     `${box.user}@${box.host}`, "pwd",
   ], { timeout: 15000 });
   return r.code === 0;
@@ -151,30 +154,63 @@ async function loginWorks(key: string, box: { host?: string; user?: string; port
 export const sshWorks = () => loginWorks(P.sshKey);
 
 /**
+ * known_hosts if it already knows the box. Otherwise a scan is accepted only when every key matches
+ * Hetzner's published fingerprints; it goes to a temp file, so nothing is written before setup.
+ */
+async function trustedHostKeys(box: Box & { host: string }, dir: string): Promise<string | null> {
+  if (!which("ssh-keygen") || !which("ssh-keyscan")) return null;
+  const target = box.port === 22 ? box.host : `[${box.host}]:${box.port}`;
+  if (existsSync(P.knownHosts)
+    && (await run("ssh-keygen", ["-F", target, "-f", P.knownHosts], { timeout: 8000 })).out.trim() !== "") return P.knownHosts;
+  const r = await run("ssh-keyscan", ["-p", String(box.port ?? 23), "-T", "10", "-t", "ed25519,ecdsa,rsa", box.host], { timeout: 20000 });
+  const lines = r.out.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  if (!lines.length) return null;
+  const fps = parseFingerprints((await run("ssh-keygen", ["-lf", "-"], { input: lines.join("\n") + "\n", timeout: 8000 })).out);
+  if (!fps.length || !fps.every((f) => HETZNER_FINGERPRINTS.has(f.fp))) return null;
+  const file = `${dir}/known_hosts`;
+  writeFileSync(file, lines.join("\n") + "\n", { mode: 0o600, flag: "wx" });
+  return file;
+}
+
+/** Every IdentityFile in /root/.ssh/config, since hand-made setups often keep the key elsewhere. */
+export function configIdentityFiles(text = readSafe(P.sshConfig)): string[] {
+  const home = P.sshDir.replace(/\/\.ssh$/, "");
+  const res: string[] = [];
+  for (const raw of text.split("\n")) {
+    const m = /^\s*identityfile\s*[=\s]\s*"?([^"#]+?)"?\s*(#.*)?$/i.exec(raw);
+    if (m) res.push(m[1]!.replace(/^~(?=\/)/, home).replace(/^%d(?=\/)/, home));
+  }
+  return res;
+}
+
+function candidateKeys(): string[] {
+  const inDir = readdirSync(P.sshDir).map((f) => `${P.sshDir}/${f}`);
+  return [...new Set([P.sshKey, ...configIdentityFiles(), ...inDir])].filter((f) => {
+    try { const st = statSync(f); return !f.endsWith(".pub") && st.isFile() && st.size < 20000; }
+    catch { return false; }
+  }).filter((f) => readSafe(f).includes("PRIVATE KEY-----"));
+}
+
+/**
  * A key that was set up by hand before korektup (e.g. /root/.ssh/id_ed25519) and already logs in
  * to this Storage Box. Only keys without passphrase count (BatchMode), since cron runs unattended.
- * Only tried when the host key is already known, so no unverified host key is ever accepted.
  */
 const found = new Map<string, string | null>();
-export async function findExistingKey(box: { host?: string; user?: string; port?: number } = cfg): Promise<string | null> {
+export async function findExistingKey(box: Box = cfg): Promise<string | null> {
   if (DEV || !box.host || !box.user || !existsSync(P.sshDir)) return null;
   const id = `${box.user}@${box.host}:${box.port}`;
   if (found.has(id)) return found.get(id)!;
   let result: string | null = null;
-  const target = box.port === 22 ? box.host : `[${box.host}]:${box.port}`;
-  const known = existsSync(P.knownHosts) && which("ssh-keygen")
-    && (await run("ssh-keygen", ["-F", target, "-f", P.knownHosts], { timeout: 8000 })).out.trim() !== "";
-  if (known) {
-    const keys = readdirSync(P.sshDir)
-      .map((f) => `${P.sshDir}/${f}`)
-      .filter((f) => {
-        try { const st = statSync(f); return f !== P.sshKey && !f.endsWith(".pub") && st.isFile() && st.size < 20000; }
-        catch { return false; }
-      })
-      .filter((f) => readSafe(f).includes("PRIVATE KEY-----"));
-    for (const key of keys) {
-      if (await loginWorks(key, box)) { result = key; break; }
+  const dir = await makeTmpDir();
+  try {
+    const known = await trustedHostKeys({ ...box, host: box.host }, dir);
+    if (known) {
+      for (const key of candidateKeys()) {
+        if (await loginWorks(key, box, known)) { result = key; break; }
+      }
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
   found.set(id, result);
   return result;
