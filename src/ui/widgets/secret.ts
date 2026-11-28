@@ -22,7 +22,7 @@ export function secretWidget(title: string, secret: string, info: string[]): Wid
       ];
     },
     key(k, done) {
-      if (k.name === "c") { out.write(`\x1b]52;c;${Buffer.from(secret).toString("base64")}\x07`); copied = true; }
+      if (k.name === "c") { out.write(`\x1b]52;c;${Buffer.from([secret, ...info].join("\n") + "\n").toString("base64")}\x07`); copied = true; }
       else if (k.name === "enter") done();
     },
   };
