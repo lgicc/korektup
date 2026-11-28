@@ -14,10 +14,10 @@ export interface FormField {
   paint?: Paint;
 }
 
-export function formWidget(fields: FormField[], st: { cursor: number }, footer: () => string[]): Widget<string> {
+export function formWidget(fields: FormField[], st: { cursor: number }, footer: () => string[], o: { hotkeys?: Record<string, string>; hints?: string } = {}): Widget<string> {
   const labelW = Math.max(...fields.map((f) => vis(f.label))) + 2;
   return {
-    hints: t("ui.form.hints"),
+    hints: o.hints ?? t("ui.form.hints"),
     render(_w, maxH) {
       const lines: string[] = [];
       let focus = 0;
@@ -45,6 +45,7 @@ export function formWidget(fields: FormField[], st: { cursor: number }, footer: 
       else if (k.name === "right" || k.name === "+") f.adjust?.(1);
       else if (k.name === "enter" || k.name === "space") { if (f.adjust && !f.edit) f.adjust(1); else done(f.id); }
       else if (k.name === "escape") cancel();
+      else if (!k.ctrl && o.hotkeys?.[k.name]) done(o.hotkeys[k.name]!);
     },
   };
 }

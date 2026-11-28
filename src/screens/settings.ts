@@ -121,7 +121,8 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
   ];
   for (;;) {
     let action: string;
-    try { action = await ask(formWidget(fields, st, () => preview(draft, isDirty()))); }
+    const keys = o.full ? { hotkeys: { s: "save" }, hints: t("ui.form.hintsSave") } : {};
+    try { action = await ask(formWidget(fields, st, () => preview(draft, isDirty()), keys)); }
     catch (e) { if (e instanceof CancelError) action = "discard"; else throw e; }
     try {
       if (action === "time") {

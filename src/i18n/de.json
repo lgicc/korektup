@@ -58,7 +58,8 @@
       "hints": "enter weiter · PgUp/PgDn im Verlauf blättern"
     },
     "form": {
-      "hints": "↑↓ Feld · ←→ Wert ändern · enter bearbeiten/auslösen · esc verwerfen"
+      "hints": "↑↓ Feld · ←→ Wert ändern · enter bearbeiten/auslösen · esc verwerfen",
+      "hintsSave": "↑↓ Feld · ←→ Wert ändern · enter bearbeiten/auslösen · s speichern · esc verwerfen"
     },
     "fields": {
       "hints": "tab/↑↓ Feld · ←→ Auswahl ändern · enter weiter/speichern · esc zurück"

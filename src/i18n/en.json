@@ -58,7 +58,8 @@
       "hints": "enter continue · PgUp/PgDn scroll history"
     },
     "form": {
-      "hints": "↑↓ field · ←→ change value · enter edit/run · esc discard"
+      "hints": "↑↓ field · ←→ change value · enter edit/run · esc discard",
+      "hintsSave": "↑↓ field · ←→ change value · enter edit/run · s save · esc discard"
     },
     "fields": {
       "hints": "tab/↑↓ field · ←→ change choice · enter next/save · esc back"
