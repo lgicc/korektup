@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { P } from "../constants.ts";
 import { readSafe } from "../lib/fsutil.ts";
 import { clean } from "../lib/text.ts";
@@ -40,7 +42,11 @@ export interface BackupProgress {
   totalBytes?: string;
   errors?: number;
   file?: string;
+  upload?: Upload;
 }
+
+/** Bytes that reached the Storage Box, rate in bytes per second once there are enough samples. */
+export interface Upload { bytes: number; rate?: number }
 
 /**
  * restic's status line (text mode with RESTIC_PROGRESS_FPS), e.g.
@@ -85,7 +91,62 @@ export function parseProgress(text: string): BackupProgress | null {
   return p;
 }
 
+function descendants(root: number, name: string): Set<number> {
+  const kids = new Map<number, { pid: number; comm: string }[]>();
+  let dirs: string[] = [];
+  try { dirs = readdirSync("/proc"); } catch { /* not Linux */ }
+  for (const d of dirs) {
+    if (!/^\d+$/.test(d)) continue;
+    const m = /^\d+ \((.*)\) \S+ (\d+)/s.exec(readSafe(`/proc/${d}/stat`));
+    if (!m) continue;
+    const ppid = Number(m[2]);
+    kids.set(ppid, [...(kids.get(ppid) ?? []), { pid: Number(d), comm: m[1]! }]);
+  }
+  const found = new Set<number>();
+  const queue = [root];
+  while (queue.length) {
+    for (const k of kids.get(queue.pop()!) ?? []) {
+      if (k.comm === name) found.add(k.pid);
+      queue.push(k.pid);
+    }
+  }
+  return found;
+}
+
+/** Sum of bytes_acked over the TCP sockets of `pids` in `ss -tinpH` output, null if none matched. */
+export function ackedBytes(ssOutput: string, pids: Set<number>): number | null {
+  let mine = false;
+  let sum: number | null = null;
+  for (const line of ssOutput.split("\n")) {
+    if (!/^\s/.test(line)) { mine = [...line.matchAll(/pid=(\d+)/g)].some((m) => pids.has(Number(m[1]))); continue; }
+    const m = mine ? /\bbytes_acked:(\d+)/.exec(line) : null;
+    if (m) sum = (sum ?? 0) + Number(m[1]);
+  }
+  return sum;
+}
+
+let samples: { pid: number; t: number; bytes: number }[] = [];
+
+/**
+ * restic only reports what it has read, not what has reached the Storage Box. The ssh process it
+ * starts for sftp carries the upload, so the bytes its TCP connection got acknowledged are the real amount.
+ */
+export function measureUpload(pid: number, now = Date.now()): Upload | undefined {
+  const ssh = descendants(pid, "ssh");
+  if (!ssh.size) return undefined;
+  const r = spawnSync("ss", ["-tinpH", "state", "established"], { encoding: "utf8", timeout: 2000 });
+  const bytes = r.status === 0 ? ackedBytes(r.stdout, ssh) : null;
+  if (bytes === null) return undefined;
+  samples = samples.filter((s) => s.pid === pid && s.bytes <= bytes && now - s.t <= 5000);
+  samples.push({ pid, t: now, bytes });
+  const first = samples[0]!;
+  const dt = (now - first.t) / 1000;
+  return { bytes, rate: dt >= 1.5 ? (bytes - first.bytes) / dt : undefined };
+}
+
 export function runningBackup(): BackupProgress | null {
   const p = parseProgress(readSafe(P.progress));
-  return p && pidAlive(p.pid) ? p : null;
+  if (!p || !pidAlive(p.pid)) return null;
+  if (p.phase === "backup") p.upload = measureUpload(p.pid);
+  return p;
 }

@@ -5,7 +5,7 @@ import { retentionLabel } from "../config/labels.ts";
 import { cfg, repoUrl, S } from "../config/store.ts";
 import { fill, t, template, tn, type MessageKey } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
-import { fmtDuration, sleep } from "../lib/format.ts";
+import { fmtBytes, fmtDuration, sleep } from "../lib/format.ts";
 import { clean, escapeRe, truncate } from "../lib/text.ts";
 import { repo } from "../services/restic.ts";
 import { run } from "../system/process.ts";
@@ -40,8 +40,14 @@ export function progressLines(p: BackupProgress, w: number, now = Date.now()): s
     const counted = p.files !== undefined ? t("progress.amountNoTotal", { files: p.files, bytes: p.bytes ?? "0 B" }) : "";
     L.push(truncate(`${progressBar(0, 100, barW)}  ${c.gray(t("progress.counting"))}${counted ? "  " + counted : ""}`, w));
   }
+  if (p.upload) {
+    const rate = p.upload.rate !== undefined ? c.faint("  ·  ") + `${fmtBytes(p.upload.rate)}/s` : "";
+    L.push(truncate(`${c.accent("↑")} ${t("progress.uploaded", { bytes: fmtBytes(p.upload.bytes) })}${rate}`, w));
+  }
   if (p.errors) L.push(c.yellow(tn("progress.errors", p.errors)));
-  if (p.file) L.push(c.gray(truncate(p.file, w)));
+  // restic has read everything but keeps sending what it buffered, the last file is long done
+  if (p.totalBytes && (p.percent ?? 0) >= 100) L.push(c.gray(truncate(t("progress.uploadRest"), w)));
+  else if (p.file) L.push(c.gray(truncate(p.file, w)));
   return L;
 }
 
@@ -50,12 +56,14 @@ function* devProgress(): Generator<BackupProgress> {
   const base = { pid: process.pid, start };
   yield { ...base, phase: "paths" };
   yield { ...base, phase: "backup", files: 3120, bytes: "412.000 MiB", errors: 0, file: "/data/coolify/databases/postgres/base/16384/2619" };
-  for (let i = 1; i <= 20; i++) {
-    const pct = i * 5;
+  const rate = 14.5 * 1024 ** 2;
+  for (let i = 1; i <= 26; i++) {
+    const pct = Math.min(100, i * 5);
     yield {
-      ...base, phase: "backup", percent: pct, eta: `0:${String(Math.max(0, 40 - i * 2)).padStart(2, "0")}`,
+      ...base, phase: "backup", percent: pct, eta: pct < 100 ? `0:${String(Math.max(0, 40 - i * 2)).padStart(2, "0")}` : undefined,
       files: Math.round(48211 * pct / 100), bytes: `${(6.214 * pct / 100).toFixed(3)} GiB`, totalFiles: 48211, totalBytes: "6.214 GiB", errors: 0,
       file: `/data/coolify/applications/app-${i}/storage/cache/data-${i * 37}.bin`,
+      upload: { bytes: Math.min(i, 24) * 0.075 * 1024 ** 3, rate: i > 1 && i <= 24 ? rate : undefined },
     };
   }
   yield { ...base, phase: "retention" };

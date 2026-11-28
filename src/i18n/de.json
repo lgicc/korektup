@@ -708,7 +708,8 @@
     "backup": {
       "desc": "Führt sofort ein Backup aus – dasselbe, das jede Nacht läuft – und zeigt die Ausgabe. Beim ersten Mal dauert es etwas, danach werden nur Änderungen hochgeladen.",
       "watch": "enter zeigt den Fortschritt groß – das Backup läuft weiter, wenn du gehst.",
-      "running": "läuft{percent}"
+      "running": "läuft{percent}",
+      "uploading": "wird hochgeladen{percent}"
     },
     "incomplete": "Einrichtung nicht abgeschlossen",
     "later": "danach: {steps}",
@@ -1166,6 +1167,7 @@
   },
   "progress": {
     "running": "Backup läuft",
+    "uploading": "Backup wird hochgeladen",
     "since": "seit {duration}",
     "phase": {
       "paths": "Pfade prüfen",
@@ -1181,6 +1183,8 @@
     "counting": "Dateien werden erfasst …",
     "amount": "{bytes} von {total} · {files} von {totalFiles} Dateien",
     "amountNoTotal": "{files} Dateien · {bytes}",
+    "uploaded": "{bytes} hochgeladen",
+    "uploadRest": "Alles gelesen, restic lädt den Rest noch hoch …",
     "errors": {
       "one": "{count} Datei konnte nicht gelesen werden",
       "other": "{count} Dateien konnten nicht gelesen werden"

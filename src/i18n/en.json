@@ -708,7 +708,8 @@
     "backup": {
       "desc": "Runs a backup right now – the same one that runs every night – and shows its output. Takes a while the first time, afterwards only changes are uploaded.",
       "watch": "enter shows the progress in full – the backup keeps running when you leave.",
-      "running": "running{percent}"
+      "running": "running{percent}",
+      "uploading": "uploading{percent}"
     },
     "incomplete": "Setup not finished",
     "later": "then: {steps}",
@@ -1166,6 +1167,7 @@
   },
   "progress": {
     "running": "Backup running",
+    "uploading": "Uploading backup",
     "since": "for {duration}",
     "phase": {
       "paths": "Checking paths",
@@ -1181,6 +1183,8 @@
     "counting": "collecting files …",
     "amount": "{bytes} of {total} · {files} of {totalFiles} files",
     "amountNoTotal": "{files} files · {bytes}",
+    "uploaded": "{bytes} uploaded",
+    "uploadRest": "Everything read, restic is still uploading the rest …",
     "errors": {
       "one": "{count} file could not be read",
       "other": "{count} files could not be read"

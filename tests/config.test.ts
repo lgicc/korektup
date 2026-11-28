@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseProgress, parseState } from "../src/config/backup-state.ts";
+import { ackedBytes, parseProgress, parseState } from "../src/config/backup-state.ts";
 import { setLocale } from "../src/i18n/index.ts";
 import { strip } from "../src/lib/text.ts";
 import { progressLines } from "../src/steps/test-backup.ts";
@@ -123,5 +123,27 @@ describe("backup progress", () => {
     expect(lines[2]).toBe("2 files could not be read");
     expect(lines[3]).toBe("/data/x.txt");
     expect(progressLines({ pid: 1, start: 0, phase: "retention" }, 100).map(strip)).toEqual(["Applying retention (forget/prune)"]);
+  });
+
+  test("progressLines: upload amount, and the upload tail once everything is read", () => {
+    setLocale("en");
+    const p = parseProgress(file("[1:05] 42.00%  420 files 4.200 GiB, total 1000 files 10.000 GiB, 0 errors ETA 1:30"))!;
+    p.upload = { bytes: 3 * 1024 ** 3, rate: 14.5 * 1024 ** 2 };
+    expect(progressLines(p, 100, 1065_000).map(strip).slice(2)).toEqual(["↑ 3.0 GB uploaded  ·  15 MB/s", "/data/x.txt"]);
+    const tail = parseProgress(file("[1:20] 1000 files 10.000 GiB, total 1000 files 10.000 GiB, 0 errors"))!;
+    tail.upload = { bytes: 9 * 1024 ** 3 };
+    expect(progressLines(tail, 100, 1080_000).map(strip).slice(2)).toEqual(["↑ 9.0 GB uploaded", "Everything read, restic is still uploading the rest …"]);
+  });
+
+  test("ackedBytes: sums the sockets of the given processes", () => {
+    const ss = [
+      "0      0      10.0.0.2:51234 1.2.3.4:23 users:((\"ssh\",pid=4711,fd=3))",
+      "\t cubic wscale:7,7 rto:204 bytes_sent:5000 bytes_acked:4001 bytes_received:900 segs_out:10",
+      "0      0      10.0.0.2:44321 5.6.7.8:443 users:((\"curl\",pid=99,fd=5))",
+      "\t cubic bytes_sent:777 bytes_acked:777",
+    ].join("\n");
+    expect(ackedBytes(ss, new Set([4711]))).toBe(4001);
+    expect(ackedBytes(ss, new Set([4711, 99]))).toBe(4778);
+    expect(ackedBytes(ss, new Set([1]))).toBeNull();
   });
 });

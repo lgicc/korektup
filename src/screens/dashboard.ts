@@ -131,7 +131,7 @@ export function renderDashboard(w: number, h: number): string[] {
   const statusHead = ` ${c.bold(t("dashboard.status"))}`;
   body.push(sp ? joinLR(statusHead, `${c.accent(spinFrame())} ${sp.label}${c.gray("…")} `, leftW) : statusHead);
   if (live) {
-    body.push(`   ${c.accent("⇡")} ${c.bold(t("progress.running"))}`);
+    body.push(`   ${c.accent("⇡")} ${c.bold(t(live.upload ? "progress.uploading" : "progress.running"))}`);
     for (const l of progressLines(live, leftW - 8)) body.push(`     ${l}`);
   }
   for (const r of statusRows()) body.push(`   ${truncate(r, leftW - 4)}`);
@@ -177,7 +177,7 @@ export function renderDashboard(w: number, h: number): string[] {
     if (i === firstRegular && i > 0) body.push("");
     if (on) focus = body.length;
     const hint = e.kind === "settings" ? settingsSummary()
-      : e.kind === "backup" && live ? t("dashboard.backup.running", { percent: live.percent !== undefined ? ` ${live.percent.toFixed(0)} %` : "" })
+      : e.kind === "backup" && live ? t(live.upload ? "dashboard.backup.uploading" : "dashboard.backup.running", { percent: live.percent !== undefined ? ` ${live.percent.toFixed(0)} %` : "" })
       : "";
     const label = pad(actionLabel(e.kind), labelW + 2);
     const ic = e.kind === "devExample" ? c.yellow(ICONS[e.kind]) : on ? c.accent(ICONS[e.kind]) : c.gray(ICONS[e.kind]);
