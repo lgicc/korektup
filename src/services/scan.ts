@@ -40,7 +40,7 @@ export interface Resource { kind: "application" | "service" | "database"; uuid: 
 const COOLIFY_DIRS = ["source", "ssh", "applications", "databases", "services", "backups", "proxy", "sentinel", "metrics", "webhooks-during-maintenance"] as const;
 const coolifyHint = (name: string) =>
   (COOLIFY_DIRS as readonly string[]).includes(name) ? t(`services.scan.coolify.${name}` as MessageKey) : "";
-const PER_RESOURCE = { applications: "application", services: "service", databases: "database" } as const;
+export const PER_RESOURCE = { applications: "application", services: "service", databases: "database" } as const;
 
 const SYSTEM_PREFIXES = [
   "/proc", "/sys", "/dev", "/run", "/var/run", "/etc", "/usr", "/lib", "/lib64", "/bin", "/sbin", "/boot", "/tmp",
@@ -92,7 +92,7 @@ const groupName = {
 };
 const kindLabel = (r: Resource) =>
   r.kind === "database" ? (r.dbType ? r.dbType : t("services.scan.tree.database")) : t(`services.scan.tree.${r.kind}` as const);
-const resourceTree = (r: Resource) => [r.project, r.env, `${r.name} · ${kindLabel(r)}`];
+export const resourceTree = (r: Resource) => [r.project, r.env, `${r.name} · ${kindLabel(r)}`];
 
 const volumeLabel = (name: string) => (/^[0-9a-f]{40,}$/.test(name) ? `${name.slice(0, 12)}… ${t("services.scan.anonymous")}` : clean(name));
 

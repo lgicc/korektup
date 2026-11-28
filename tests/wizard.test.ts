@@ -107,20 +107,31 @@ describe("recovery and versions (DEV)", () => {
 });
 
 describe("restore and uninstall (DEV)", () => {
-  test("restore: snapshot → folder → new target folder, verified", () => {
+  test("restore from the list: one app with its folder, volume, bind and saved image", () => {
     const o = scenario("restore");
     const s = text(o);
     expect(s).toContain("--target /root/korektup-restore/");
-    expect(s).toContain("--include /data/coolify/applications --verify");
+    expect(s).toContain("--include /data/coolify/applications/k8s3j2wq");
+    expect(s).toContain("--include /var/lib/docker/volumes/shop-uploads-k8s3j2wq/_data");
+    expect(s).toContain("--include /srv/shop/media");
     expect(s).toMatch(/Restored to \/root\/korektup-restore\/\S+ and verified/);
-    expect(o.actions.some((a) => a.startsWith("Restored /data/coolify/applications from snapshot"))).toBe(true);
+    expect(s).toContain("docker load -i /opt/korektup/tmp/");
+    expect(s).toMatch(/Image of k8s3j2wq loaded/);
+    expect(o.actions.some((a) => a.startsWith("Restored shop-frontend · App › "))).toBe(true);
+  }, 120000);
+
+  test("restore by browsing: snapshot → folder → new target folder, verified", () => {
+    const o = scenario("restoreBrowse");
+    const s = text(o);
+    expect(s).toContain("--include /data/coolify --verify");
+    expect(o.actions.some((a) => a.startsWith("Restored /data/coolify from snapshot"))).toBe(true);
   }, 120000);
 
   test("restore exactly in place: limited to the backed-up paths, containers stopped and started again", () => {
     // no docker/restic on PATH: DEV mode uses its example containers and snapshots
     const o = scenario("restoreExact", process.platform === "linux" ? { PATH: mkdtempSync(path.join(os.tmpdir(), "korektup-nopath-")) } : {});
     const s = text(o);
-    expect(s).toContain("--target / --include /data/coolify/applications --include /data/coolify/databases");
+    expect(s).toContain("--target / --include /data/coolify --include /var/lib/docker/volumes/coolify-db/_data");
     expect(s).toContain("--delete");
     expect(s).toContain("--dry-run -vv");
     expect(s).toMatch(/docker stop -t 120 \S+/);

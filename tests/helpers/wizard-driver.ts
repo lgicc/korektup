@@ -129,8 +129,22 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   },
 };
 
-/** Menu → Restore with DEV example data: one folder into a new target folder. */
+/** Menu → Restore with DEV example data: one app from the list (its data and saved image) into a new folder. */
 scenarios.restore = async () => {
+  const { restoreScreen } = await import("../../src/screens/restore.ts");
+  const run = restoreScreen();
+  await answer(/Which backup/, enter);
+  await answer(/What do you want to restore/, enter);          // apps, databases and volumes
+  await answer(/Select what to restore/, "k8s3j2wq", down, down, K("space"), enter); // search, the app group: all of it
+  await answer(/Where to/, enter);                              // into a new folder
+  await answer(/Target folder/, enter);                         // suggested folder
+  await answer(/Start the restore/, enter);
+  await answer(/back to menu/, enter);
+  return run;
+};
+
+/** Menu → Restore by browsing: one backed-up path into a new target folder. */
+scenarios.restoreBrowse = async () => {
   const { restoreScreen } = await import("../../src/screens/restore.ts");
   const run = restoreScreen();
   await answer(/Which backup/, enter);
@@ -149,7 +163,7 @@ scenarios.restoreExact = async () => {
   const { restoreScreen } = await import("../../src/screens/restore.ts");
   const run = restoreScreen();
   await answer(/Which backup/, enter);
-  await answer(/What do you want to restore/, enter);          // everything
+  await answer(/What do you want to restore/, down, down, enter); // everything
   await answer(/Where to/, down, down, enter);                  // back to the original place, exactly
   await answer(/Stop them for the restore/, enter);
   await answer(/Really overwrite/, "y");

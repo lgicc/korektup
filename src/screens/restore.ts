@@ -4,27 +4,30 @@
  * Affected containers are stopped meanwhile (tracked in /opt/korektup/stopped) and the backup
  * lock is held, so no backup reads half-restored data.
  */
-import { existsSync, readdirSync } from "node:fs";
-import { DEV } from "../constants.ts";
-import { cfg, resticEnv, resticPath } from "../config/store.ts";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { DEV, P } from "../constants.ts";
+import { cfg, resticEnv, resticPath, S } from "../config/store.ts";
 import { excludePatterns } from "../generators/backup-script.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { fmtBytes, pad2, stamp } from "../lib/format.ts";
 import { globEscape } from "../lib/shell.ts";
-import { clean, lastLines } from "../lib/text.ts";
+import { clean, lastLines, vis } from "../lib/text.ts";
 import { cmpVer } from "../lib/version.ts";
 import { isSafePath } from "../config/schema.ts";
 import { resticVersion } from "../services/restic.ts";
-import { containersUsing, dockerContainers } from "../services/scan.ts";
+import { changedSince, parseImages, pinRef, relevantImages, tarOf, type ImageRecord } from "../services/images.ts";
+import { LISTED_DIRS, MOCK_PATHS, mockRestoreItems, restoreItems, teamDirs, type RestoreItem } from "../services/restore-tree.ts";
+import { containersUsing, dedupeNested, dockerContainers } from "../services/scan.ts";
 import { startContainers, stopContainers } from "../system/containers.ts";
 import { acquireUpdateLock, releaseUpdateLock } from "../system/lock.ts";
-import { run } from "../system/process.ts";
+import { act, run } from "../system/process.ts";
 import { record } from "../system/session.ts";
 import { ask, CancelError, emit, log, StepError, task, withPage } from "../ui/page.ts";
-import { confirm, input, pressEnter, select, selectWidget, type Opt } from "../ui/widgets/index.ts";
+import { checkboxWidget, confirm, input, pressEnter, select, selectWidget, type Opt } from "../ui/widgets/index.ts";
 
-export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number }
+/** `images` / `savedImages`: the snapshot carries P.images / P.imagesDir, which are kept out of `paths` (never restored over the live ones). */
+export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number; images?: boolean; savedImages?: boolean }
 export interface Entry { name: string; path: string; type: "dir" | "file" | "other"; size?: number }
 type Mode = "folder" | "overwrite" | "exact";
 
@@ -38,10 +41,13 @@ export function parseSnapshots(json: string): Snapshot[] {
     const time = Date.parse(String(x.time ?? ""));
     if (!/^[0-9a-f]{8,64}$/.test(id) || !Number.isFinite(time)) continue;
     const summary = (x.summary ?? {}) as Record<string, unknown>;
+    const paths = Array.isArray(x.paths) ? (x.paths as unknown[]).filter(isSafePath) : [];
     res.push({
       id, short: typeof x.short_id === "string" ? x.short_id : id.slice(0, 8), time: Math.floor(time / 1000),
       host: clean(String(x.hostname ?? "")),
-      paths: Array.isArray(x.paths) ? (x.paths as unknown[]).filter(isSafePath) : [],
+      paths: paths.filter((p) => p !== P.images && p !== P.imagesDir),
+      images: paths.includes(P.images) || undefined,
+      savedImages: paths.includes(P.imagesDir) || undefined,
       files: typeof summary.total_files_processed === "number" ? summary.total_files_processed : undefined,
       bytes: typeof summary.total_bytes_processed === "number" ? summary.total_bytes_processed : undefined,
     });
@@ -115,7 +121,7 @@ function bin(): string {
 async function loadSnapshots(): Promise<Snapshot[]> {
   if (mock()) {
     const now = Math.floor(Date.now() / 1000);
-    const paths = ["/data/coolify/applications", "/data/coolify/databases", "/var/lib/docker/volumes/n8n-data-x7d1/_data"];
+    const paths = MOCK_PATHS;
     return [0, 1, 2, 9].map((d, i) => ({ id: `4f2a9c1e${i}`.padEnd(64, "0"), short: `4f2a9c1${i}`, time: now - d * 86400 - 3600, host: "dev-host", paths, files: 48211 - i * 40, bytes: 6.2e9 - i * 1e7 }));
   }
   const r = await run(bin(), ["snapshots", "--json", "--no-lock"], { env: resticEnv(), timeout: 120000 });
@@ -150,12 +156,49 @@ async function chooseSnapshot(snaps: Snapshot[]): Promise<Snapshot> {
   })));
 }
 
-async function choosePath(snap: Snapshot): Promise<{ path: string; type: "dir" | "file" } | null> {
-  const whole = await select(t("restore.what"), [
-    { label: t("restore.whole"), value: true, hint: t("restore.wholeHint", { n: snap.paths.length }) },
-    { label: t("restore.part"), value: false, hint: t("restore.partHint") },
+interface Selection { roots: string[]; images: ImageRecord[]; labels: string[]; file: boolean }
+
+async function chooseWhat(snap: Snapshot, records: ImageRecord[]): Promise<Selection> {
+  const how = await select<"list" | "browse" | "whole">(t("restore.what"), [
+    { label: t("restore.fromList"), value: "list", hint: t("restore.fromListHint") },
+    { label: t("restore.part"), value: "browse", hint: t("restore.partHint") },
+    { label: t("restore.whole"), value: "whole", hint: t("restore.wholeHint", { n: snap.paths.length }) },
   ]);
-  if (whole) return null;
+  if (how === "whole") return { roots: snap.paths, images: [], labels: [t("restore.whole")], file: false };
+  const items = how === "list" ? await task(t("restore.tree.loading"), () => snapshotTree(snap, records), { transient: true }) : [];
+  if (!items.length) {
+    const p = await browse(snap);
+    return { roots: [p.path], images: [], labels: [p.path], file: p.type === "file" };
+  }
+  log.info(c.gray(t("restore.tree.hint")));
+  const chosen = new Set(await ask(checkboxWidget(t("restore.tree.question"),
+    items.map((it) => ({ label: it.label, value: it.path, tree: it.tree, hint: it.hint, badge: it.badge, checked: false })), { collapseDepth: 2 })));
+  const picked = items.filter((i) => chosen.has(i.path));
+  return {
+    roots: dedupeNested(picked.filter((i) => !i.image).map((i) => i.path)),
+    images: picked.flatMap((i) => (i.image ? [i.image] : [])),
+    labels: picked.map((i) => [i.tree.at(-1), i.label].filter(Boolean).join(" › ")),
+    file: false,
+  };
+}
+
+async function snapshotTree(snap: Snapshot, records: ImageRecord[]): Promise<RestoreItem[]> {
+  if (mock()) return mockRestoreItems();
+  const dirs = new Map<string, string[]>();
+  const ls = async (list: string[]) => {
+    const want = list.filter((d) => within(d, snap.paths) || snap.paths.some((p) => p.startsWith(d + "/")));
+    if (!want.length) return [];
+    const r = await run(bin(), ["ls", "--json", "--no-lock", snap.id, ...want], { env: resticEnv(), timeout: 300000 });
+    return r.code === 0 ? want.map((d) => ({ d, entries: parseLs(r.out, d) })) : [];
+  };
+  for (const { d, entries } of await ls(LISTED_DIRS)) dirs.set(d, entries.filter((e) => e.type === "dir").map((e) => e.name));
+  for (const { d, entries } of await ls(teamDirs(dirs))) dirs.set(d, entries.filter((e) => e.type === "dir").map((e) => e.name));
+  const tars = new Set<string>();
+  if (snap.savedImages) for (const { entries } of await ls([P.imagesDir])) for (const e of entries) if (e.type === "file") tars.add(e.path);
+  return restoreItems({ paths: snap.paths, records, dirs, tars, own: S().extraPaths });
+}
+
+async function browse(snap: Snapshot): Promise<{ path: string; type: "dir" | "file" }> {
   let dir: string | null = null; // null = the snapshot's top level (its backup paths)
   for (;;) {
     const entries: Entry[] = dir === null
@@ -243,6 +286,54 @@ async function previewDeletions(args: string[], roots: string[]) {
   if (!(await confirm(t("restore.exactConfirm", { n: del.length }), false))) throw new CancelError();
 }
 
+/** The containers recorded in the snapshot; none for snapshots made before images.tsv existed. */
+async function loadRecords(snap: Snapshot): Promise<ImageRecord[]> {
+  if (!snap.images || mock()) return [];
+  const r = await run(bin(), ["dump", "--no-lock", snap.id, P.images], { env: resticEnv(), timeout: 120000 });
+  return r.code === 0 ? parseImages(r.out) : [];
+}
+
+/** Which image the restored data was used with, and how to get exactly that version again. */
+async function showImageInfo(records: ImageRecord[], roots: string[], loading: ImageRecord[]) {
+  const list = relevantImages(records, roots);
+  if (!list.length) return;
+  const { containers } = await task(t("restore.containers.checking"), () => dockerContainers(), { transient: true });
+  log.info(t("restore.images.title"));
+  for (const x of list) {
+    const name = x.resource ? `${x.resource} (${[x.project, x.env].filter(Boolean).join("/")})` : x.container;
+    const ch = changedSince(x, containers);
+    const state = ch === undefined ? "" : ch ? c.yellow(t("restore.images.changed")) : c.gray(t("restore.images.same"));
+    const pin = pinRef(x);
+    log.sub(`${name}  ${c.gray(x.ref)}${state ? "  " + state : ""}`);
+    log.sub(c.gray("  " + (pin ? t("restore.images.pin", { ref: pin })
+      : loading.some((l) => l.id === x.id) ? t("restore.images.willLoad")
+      : t("restore.images.local", { id: x.id.slice(7, 19) }))));
+  }
+}
+
+/** Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. */
+async function loadImages(snap: Snapshot, list: ImageRecord[]) {
+  const dir = `${P.tmp}/images-${stamp()}`;
+  try {
+    for (const x of list) {
+      const label = x.resource || x.container;
+      if (!mock() && (await run("docker", ["image", "inspect", "--format", "{{.Id}}", x.id], { timeout: 15000 })).code === 0) {
+        log.info(t("restore.images.already", { name: label }));
+        continue;
+      }
+      const ok = await task(t("restore.images.loading", { name: label }), async () => {
+        const r = await act(mock() ? "restic" : bin(), ["restore", snap.id, "--target", dir, "--include", globEscape(tarOf(x))], { env: resticEnv(), timeout: 3600000 });
+        if (r.code !== 0) return false;
+        return (await act("docker", ["load", "-i", `${dir}${tarOf(x)}`], { timeout: 3600000 })).code === 0;
+      });
+      if (ok) log.ok(t("restore.images.loaded", { name: label }));
+      else log.err(t("restore.images.loadFailed", { name: label }));
+    }
+  } finally {
+    if (!DEV) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function affectedContainers(roots: string[]): Promise<string[]> {
   const { containers, ok } = await task(t("restore.containers.checking"), () => dockerContainers(), { transient: true });
   if (!ok) log.warn(t("restore.containers.unknown"));
@@ -262,20 +353,37 @@ export async function restoreScreen() {
       const snaps = await task(t("restore.loading"), () => loadSnapshots(), { doneLabel: (s) => t("restore.found", { n: s.length }) });
       if (!snaps.length) { log.warn(t("restore.none")); await pressEnter(t("common.backToMenu")); return; }
       const snap = await chooseSnapshot(snaps);
-      const what = await choosePath(snap);
-      const roots = what ? [what.path] : snap.paths;
-      if (!roots.length) throw new StepError(t("restore.none"));
-      const ver = mock() ? "0.17.0" : await resticVersion(bin());
-      const { target, mode } = await chooseTarget(snap, what?.type === "file", !!ver && cmpVer(ver, "0.17.0") >= 0);
-      const inPlace = mode !== "folder";
+      const records = await task(t("restore.images.reading"), () => loadRecords(snap).catch(() => []), { transient: true });
+      const sel = await chooseWhat(snap, records);
+      const roots = sel.roots;
+      if (!roots.length && !sel.images.length) throw new StepError(t("restore.none"));
+      let target = "/";
+      let mode: Mode = "overwrite";
+      if (roots.length) {
+        const ver = mock() ? "0.17.0" : await resticVersion(bin());
+        ({ target, mode } = await chooseTarget(snap, sel.file, !!ver && cmpVer(ver, "0.17.0") >= 0));
+      }
+      const inPlace = roots.length > 0 && mode !== "folder";
 
       emit("");
       emit(`   ${c.gray(t("restore.summary.snapshot"))} ${snap.short} · ${fmtTime(snap.time)} · ${snap.host}`);
-      emit(`   ${c.gray(t("restore.summary.what"))} ${what?.path ?? t("restore.whole")}`);
-      emit(`   ${c.gray(t("restore.summary.where"))} ${inPlace ? c.yellow(mode === "exact" ? t("restore.exact") : t("restore.inPlace")) : target}`);
+      const shown = sel.labels.slice(0, 6);
+      shown.forEach((l, i) => emit(`   ${c.gray(i ? " ".repeat(vis(t("restore.summary.what"))) : t("restore.summary.what"))} ${l}`));
+      if (sel.labels.length > shown.length) emit(`   ${" ".repeat(vis(t("restore.summary.what")))} ${c.gray(t("restore.andMore", { n: sel.labels.length - shown.length }))}`);
+      if (roots.length) emit(`   ${c.gray(t("restore.summary.where"))} ${inPlace ? c.yellow(mode === "exact" ? t("restore.exact") : t("restore.inPlace")) : target}`);
       emit("");
 
+      if (!roots.length) {
+        if (!(await confirm(t("restore.images.confirmOnly", { n: sel.images.length }), true))) throw new CancelError();
+        await loadImages(snap, sel.images);
+        record(t("restore.record", { snapshot: snap.short, what: sel.labels.join(", "), target: "docker" }));
+        emit("");
+        await pressEnter(t("common.backToMenu")).catch(() => undefined);
+        return;
+      }
+
       await checkSpace(snap, roots, target, mode);
+      await showImageInfo(records, roots, sel.images);
 
       // Always limited to the chosen paths – nothing else of the snapshot, and with --delete
       // nothing outside of them is ever touched.
@@ -307,8 +415,9 @@ export async function restoreScreen() {
       const summary = lastLines(r.out, 2);
       if (summary) log.sub(c.gray(summary));
       log.ok(inPlace ? t("restore.doneInPlace") : t("restore.done", { target }));
-      if (!inPlace) log.info(t("restore.doneHint", { dir: what ? `${target}${what.path}` : target }));
-      record(t("restore.record", { snapshot: snap.short, what: what?.path ?? t("restore.whole"), target: inPlace ? t("restore.inPlace") : target }));
+      if (sel.images.length) await loadImages(snap, sel.images);
+      if (!inPlace) log.info(t("restore.doneHint", { dir: roots.length === 1 ? `${target}${roots[0]}` : target }));
+      record(t("restore.record", { snapshot: snap.short, what: sel.labels.join(", "), target: inPlace ? t("restore.inPlace") : target }));
     } catch (e) {
       if (e instanceof CancelError) log.info(`↩ ${t("restore.cancelled")}`);
       else if (e instanceof StepError) { log.err(e.message); for (const h of e.hints) log.sub(c.gray(clean(h))); }
