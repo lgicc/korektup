@@ -3,8 +3,8 @@
  * key before the old key is removed (rotateKey), otherwise the old file is kept as
  * storagebox.pass.bak-<time>.
  */
-import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DEV, P } from "../constants.ts";
 import { cfg, repoUrl, resticEnv, resticPath } from "../config/store.ts";
@@ -12,8 +12,8 @@ import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { stamp } from "../lib/format.ts";
 import { readSafe } from "../lib/fsutil.ts";
-import { repoCheck, type RepoStatus } from "../services/restic.ts";
-import { copyAct, removeAct, secureDir, writeFileAct } from "../system/fs.ts";
+import { repo, repoCheck, type RepoStatus } from "../services/restic.ts";
+import { copyAct, makeTmpDir, removeAct, secureDir, writeFileAct } from "../system/fs.ts";
 import { act, must, run } from "../system/process.ts";
 import { record } from "../system/session.ts";
 import { ask, CancelError, log, StepError, task } from "../ui/page.ts";
@@ -39,6 +39,43 @@ export async function askNewPassword(): Promise<{ value: string; generated: bool
   const pw2 = await input({ message: t("steps.password.repeat"), mask: true });
   if (pw !== pw2) throw new StepError(t("steps.password.mismatch"));
   return { value: pw, generated: false };
+}
+
+const samePassword = (a: string, b: string) => {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+async function opensRepo(pw: string): Promise<RepoStatus> {
+  if (DEV) return { state: "error", wrongPassword: true };
+  const dir = await makeTmpDir();
+  // repoCheck() replaces repo.info; a failed test must not blank the dashboard's snapshot info.
+  const info = repo.info;
+  try {
+    writeFileSync(`${dir}/pass`, pw, { mode: 0o600, flag: "wx" });
+    return await repoCheck(`${dir}/pass`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    if (!repo.info) repo.info = info;
+  }
+}
+
+/** Tells whether a typed password is the stored one and whether it opens the repository. */
+export async function verifyPassword(): Promise<void> {
+  const stored = storedPassword();
+  if (!stored) { log.warn(t("steps.password.missing")); return; }
+  const pw = (await input({ message: t("steps.password.verifyInput"), mask: true })).trim();
+  if (!pw) throw new CancelError();
+  const same = samePassword(pw, stored);
+  const st = await task(t("steps.repo.checking"), () => (same ? repoCheck() : opensRepo(pw)), { transient: true });
+  if (same) {
+    if (st.state === "done") log.ok(t("steps.password.verifyOk"));
+    else if (st.state === "ready") log.ok(t("steps.password.verifyStoredOnly"));
+    else if (st.wrongPassword) log.err(t("steps.password.verifyStoredWrong"));
+    else log.ok(t("steps.password.verifyStoredUnchecked", { note: st.note ?? "" }));
+  } else if (st.state === "done") log.warn(t("steps.password.verifyOtherKey"));
+  else if (st.state === "error" && !st.wrongPassword) log.err(t("steps.password.verifyDiffersUnchecked", { note: st.note ?? "" }));
+  else log.err(t("steps.password.verifyWrong"));
 }
 
 export async function backupPasswordFile(): Promise<string | null> {

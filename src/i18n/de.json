@@ -473,7 +473,15 @@
       "cannotCheckHint": "Sonst ließen sich die bestehenden Backups womöglich nicht mehr öffnen. Prüfe die Verbindung zur Storage Box und versuche es erneut.",
       "newKeyFailed": "Das neue Passwort wurde zum Repository hinzugefügt, öffnet es aber nicht – das alte Passwort bleibt in Gebrauch.",
       "oldKeyKept": "Das alte Passwort konnte nicht aus dem Repository entfernt werden – es öffnet es weiterhin. Es liegt in {file}; später entfernen mit: restic key list / restic key remove <id>",
-      "oldKeyRemoved": "Passwort geändert – das alte öffnet das Repository nicht mehr"
+      "oldKeyRemoved": "Passwort geändert – das alte öffnet das Repository nicht mehr",
+      "verifyInput": "Passwort zum Prüfen eingeben",
+      "verifyOk": "Das Passwort stimmt: es ist das gespeicherte und öffnet das Repository",
+      "verifyStoredOnly": "Das Passwort stimmt mit dem gespeicherten überein (das Repository ist noch nicht angelegt)",
+      "verifyStoredWrong": "Das Passwort ist das gespeicherte, öffnet das Repository aber nicht. Die Backups laufen mit diesem Passwort nicht.",
+      "verifyStoredUnchecked": "Das Passwort stimmt mit dem gespeicherten überein (Repository nicht erreichbar: {note})",
+      "verifyOtherKey": "Das Passwort öffnet das Repository, ist aber nicht das auf diesem Server gespeicherte. Für eine Wiederherstellung reicht es.",
+      "verifyDiffersUnchecked": "Das Passwort ist nicht das gespeicherte (Repository nicht erreichbar: {note})",
+      "verifyWrong": "Falsch: das Passwort ist nicht das gespeicherte und öffnet das Repository nicht"
     },
     "repo": {
       "title": "Repository initialisieren",
@@ -745,6 +753,7 @@
       "uninstall": "Deinstallieren",
       "version": "Version",
       "recovery": "Notfalldaten",
+      "verifyPassword": "Passwort prüfen",
       "extraPaths": "Eigene Ordner",
       "saveImages": "Images für Restore sichern",
       "stopContainers": "Während Backup stoppen",
@@ -853,6 +862,9 @@
     },
     "recovery": {
       "value": "alles, was du brauchst, wenn dieser Server weg ist"
+    },
+    "verifyPassword": {
+      "value": "stimmt mein notiertes Passwort?"
     },
     "extra": {
       "count": {

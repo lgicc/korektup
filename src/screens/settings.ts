@@ -9,6 +9,7 @@ import { c } from "../lib/colors.ts";
 import { clock, shiftTime, timeZone } from "../lib/format.ts";
 import { clean, pad } from "../lib/text.ts";
 import { containerChoices } from "../services/scan.ts";
+import { storedPassword, verifyPassword } from "../steps/password.ts";
 import { regenerate } from "../steps/state.ts";
 import { record } from "../system/session.ts";
 import { ask, CancelError, log, StepError, task, withPage } from "../ui/page.ts";
@@ -110,6 +111,7 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
       { id: "monitor", label: t("settings.fields.monitor"), value: () => (draft.monitorUrl ? clean(draft.monitorUrl) : c.gray(t("common.off"))) },
       { id: "lang", label: t("settings.fields.language"), section: t("settings.sections.general"), value: () => LOCALE_NAMES[draft.language ?? locale()], adjust: (d: number) => { draft.language = cycle<Locale>(LOCALES, draft.language ?? locale(), d); } },
       { id: "recovery", label: t("settings.fields.recovery"), value: () => c.gray(t("settings.recovery.value")) },
+      ...(storedPassword() ? [{ id: "verifyPassword", label: t("settings.fields.verifyPassword"), value: () => c.gray(t("settings.verifyPassword.value")) }] : []),
       { id: "wizard", label: t("settings.fields.wizard"), value: () => c.gray(t("settings.wizard.value")), paint: c.gray },
       { id: "uninstall", label: t("settings.fields.uninstall"), value: () => c.gray(t("settings.uninstall.value")), paint: c.gray },
     ] : []),
@@ -162,6 +164,8 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
         }
       } else if (action === "recovery") {
         await showRecovery();
+      } else if (action === "verifyPassword") {
+        await verifyPassword();
       } else if (action === "version") {
         if (isDirty() && !(await confirm(t("settings.wizard.confirmDiscard"), true))) continue;
         if (await chooseVersion()) return "exit";

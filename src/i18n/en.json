@@ -473,7 +473,15 @@
       "cannotCheckHint": "Otherwise the existing backups might no longer open. Check the connection to the Storage Box and try again.",
       "newKeyFailed": "The new password was added to the repository, but it does not open with it – the old password stays in use.",
       "oldKeyKept": "The old password could not be removed from the repository – it still opens it. It is kept in {file}; remove it later with: restic key list / restic key remove <id>",
-      "oldKeyRemoved": "Password changed – the old one no longer opens the repository"
+      "oldKeyRemoved": "Password changed – the old one no longer opens the repository",
+      "verifyInput": "Enter the password to check",
+      "verifyOk": "The password is correct: it is the stored one and opens the repository",
+      "verifyStoredOnly": "The password matches the stored one (the repository has not been created yet)",
+      "verifyStoredWrong": "The password is the stored one but does not open the repository. Backups do not work with it.",
+      "verifyStoredUnchecked": "The password matches the stored one (repository not reachable: {note})",
+      "verifyOtherKey": "The password opens the repository but is not the one stored on this server. It is enough for a restore.",
+      "verifyDiffersUnchecked": "The password is not the stored one (repository not reachable: {note})",
+      "verifyWrong": "Wrong: the password is not the stored one and does not open the repository"
     },
     "repo": {
       "title": "Initialise repository",
@@ -745,6 +753,7 @@
       "uninstall": "Uninstall",
       "version": "Version",
       "recovery": "Recovery info",
+      "verifyPassword": "Check password",
       "extraPaths": "Own folders",
       "stopContainers": "Stop during backup",
       "saveImages": "Save images for restore",
@@ -853,6 +862,9 @@
     },
     "recovery": {
       "value": "everything you need if this server is lost"
+    },
+    "verifyPassword": {
+      "value": "is the password I noted correct?"
     },
     "extra": {
       "count": {
