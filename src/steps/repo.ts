@@ -1,11 +1,13 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
-import { DEV, HOST_SAFE, P } from "../constants.ts";
+import { DEV, HOST_SAFE, P, SSH_ALIAS } from "../constants.ts";
+import { REPO_HOME } from "../config/schema.ts";
 import { cfg, repoUrl, resticEnv, resticPath, saveConfig } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
+import { sleep } from "../lib/format.ts";
 import { repo as repoInfo, repoCheck, type RepoStatus } from "../services/restic.ts";
 import { makeTmpDir } from "../system/fs.ts";
-import { act, must } from "../system/process.ts";
+import { act, must, run } from "../system/process.ts";
 import { record } from "../system/session.ts";
 import { CancelError, log, StepError, task } from "../ui/page.ts";
 import { confirm, input, select } from "../ui/widgets/index.ts";
@@ -24,17 +26,44 @@ async function opensWith(pw: string): Promise<RepoStatus> {
   }
 }
 
-async function askExistingPassword(st: RepoStatus) {
+const RESTIC_ENTRIES = ["config", "keys", "snapshots", "index", "data", "locks"];
+
+/** Removes only restic's own entries, so a repo in the box home keeps .ssh/authorized_keys. */
+async function wipeRepo() {
+  const base = !cfg.repoPath || cfg.repoPath === REPO_HOME ? "" : `${cfg.repoPath.replace(/\/+$/, "")}/`;
+  const targets = RESTIC_ENTRIES.map((e) => base + e);
+  if (DEV) { log.dev(`ssh ${SSH_ALIAS} rm -rf ${targets.join(" ")}`); await sleep(400); return; }
+  await task(t("steps.repo.wiping"), async () => {
+    must(await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", SSH_ALIAS, "rm", "-rf", ...targets], { timeout: 600000 }), "rm -rf");
+    const after = await repoCheck();
+    if (after.state !== "ready") throw new StepError(t("steps.repo.wipeFailed"), [after.note ?? ""]);
+  });
+  log.ok(t("steps.repo.wiped"));
+  record(t("steps.repo.recordWiped", { repo: repoUrl() }));
+}
+
+/** "kept": the old backups open with the entered password; "wiped": they were deleted, init follows. */
+async function resolveOtherPassword(st: RepoStatus): Promise<"kept" | "wiped"> {
   log.warn(t("steps.repo.otherPassword"));
   log.sub(c.gray(t("steps.repo.otherPasswordHint")));
   for (;;) {
+    const how = await select(t("steps.repo.otherPasswordQuestion"), [
+      { label: t("steps.repo.enterOld"), value: "enter" as const, hint: t("steps.repo.enterOldHint") },
+      { label: t("steps.repo.wipe"), value: "wipe" as const, hint: t("steps.repo.wipeHint") },
+    ]);
+    if (how === "wipe") {
+      log.warn(t("steps.repo.wipeWarn", { repo: repoUrl() }));
+      if (!(await confirm(t("steps.repo.wipeConfirm"), false))) continue;
+      await wipeRepo();
+      return "wiped";
+    }
     const pw = await input({ message: t("steps.repo.existingPassword"), mask: true });
     const r = await task(t("steps.repo.checking"), () => opensWith(pw), { transient: true });
     if (r.state === "done") {
       await storeNewPassword(pw, st);
       log.ok(t("steps.repo.passwordAccepted"));
       record(t("steps.repo.recordPassword"));
-      return;
+      return "kept";
     }
     log.err(r.wrongPassword ? t("steps.repo.stillWrong") : (r.note ?? t("common.error")));
   }
@@ -88,12 +117,11 @@ export const repo = defineStep({
     if (!DEV) {
       const st = await task(t("steps.repo.checking"), () => repoCheck(), { transient: true });
       if (st.state === "error" && st.wrongPassword) {
-        await askExistingPassword(st);
-        await offerTakeover();
-        return;
+        if ((await resolveOtherPassword(st)) === "kept") { await offerTakeover(); return; }
+      } else {
+        if (st.state === "done") { log.ok(t("steps.repo.exists", { repo: repoUrl() })); await offerTakeover(); return; }
+        if (st.state === "error") throw new StepError(st.note ?? t("common.error"), [t("steps.repo.checkPassword")]);
       }
-      if (st.state === "done") { log.ok(t("steps.repo.exists", { repo: repoUrl() })); await offerTakeover(); return; }
-      if (st.state === "error") throw new StepError(st.note ?? t("common.error"), [t("steps.repo.checkPassword")]);
     }
     const bin = resticPath() ?? "restic";
     await task(t("steps.repo.initializing", { repo: repoUrl() }), async (tc) =>
