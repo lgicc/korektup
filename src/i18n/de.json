@@ -83,7 +83,7 @@
       "hints": "c in die Zwischenablage kopieren (OSC 52) · enter: gesichert, weiter",
       "summary": "Passwort angezeigt",
       "label": "Speichere dieses Passwort jetzt in deinem Passwort-Manager:",
-      "warning": "Ohne das Passwort lassen sich die Backups nicht wiederherstellen – auch nicht durch Hetzner.",
+      "warning": "Ohne das Passwort lassen sich die Backups nicht wiederherstellen.",
       "copied": "In die Zwischenablage kopiert",
       "disappears": "Das Passwort verschwindet vom Bildschirm, sobald du weitergehst."
     },

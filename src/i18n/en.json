@@ -83,7 +83,7 @@
       "hints": "c copy to clipboard (OSC 52) · enter: saved it, continue",
       "summary": "Password shown",
       "label": "Store this password in your password manager now:",
-      "warning": "Without it, the backups cannot be restored – not even by Hetzner.",
+      "warning": "Without it, the backups cannot be restored.",
       "copied": "Copied to the clipboard",
       "disappears": "The password disappears from the screen when you continue."
     },
