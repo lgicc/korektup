@@ -1,6 +1,7 @@
 import { P } from "../constants.ts";
 import { t } from "../i18n/index.ts";
 import { clean } from "../lib/text.ts";
+import { pinTarget } from "./coolify-dropin.ts";
 import { tarOf, type ImageRecord } from "./images.ts";
 import { classify, mockInput, PER_RESOURCE, resourceOf, resourceTree, type ScanItem } from "./scan.ts";
 
@@ -43,6 +44,15 @@ export function restoreItems(o: { paths: string[]; records: ImageRecord[]; dirs:
     seen.add(tar);
     const res = resourceOf(r.labels, r.container);
     items.push({ path: tar, label: t("restore.tree.image"), hint: r.ref, badge: "IMG", image: r, tree: res ? resourceTree(res) : [t("restore.tree.other")] });
+  }
+  for (const r of o.records) {
+    const s = pinTarget(r);
+    const key = s && `registry:${s.uuid}:${s.part ?? ""}:${s.pin}`;
+    if (!s || !key || seen.has(key)) continue;
+    seen.add(key);
+    const res = resourceOf(r.labels, r.container)!;
+    const label = s.part ? t("restore.tree.registryPart", { part: s.part }) : t("restore.tree.registryImage");
+    items.push({ path: key, label, hint: s.pin, badge: "IMG", image: r, tree: resourceTree(res) });
   }
 
   // the checkbox list draws a group once per run of equal trees, so equal trees must be adjacent

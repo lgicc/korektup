@@ -139,6 +139,7 @@ scenarios.restore = async () => {
   await answer(/Where to/, enter);                              // into a new folder
   await answer(/Target folder/, enter);                         // suggested folder
   await answer(/Start the restore/, enter);
+  await answer(/Roll k8s3j2wq back to commit/, enter);         // Coolify rollback with the loaded image
   await answer(/back to menu/, enter);
   return run;
 };

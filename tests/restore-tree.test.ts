@@ -10,9 +10,20 @@ describe("restore tree", () => {
     expect(at("/data/coolify/applications/k8s3j2wq")?.tree).toEqual(app);
     expect(at("/var/lib/docker/volumes/shop-uploads-k8s3j2wq/_data")?.tree).toEqual(app);
     expect(at("/srv/shop/media")?.tree).toEqual(app);
-    const img = items.find((i) => i.image);
+    const img = items.find((i) => i.image?.local);
     expect(img).toMatchObject({ tree: app, badge: "IMG", hint: "k8s3j2wq:4f2a9c1e" });
-    expect(items.filter((i) => i.image)).toHaveLength(1);
+    expect(items.filter((i) => i.image?.local)).toHaveLength(1);
+    // registry images of Coolify resources (not Coolify itself), one per service part
+    const reg = items.filter((i) => i.image && !i.image.local);
+    expect(reg.map((i) => `${i.tree.at(-1)} › ${i.label}`).sort()).toEqual([
+      "plausible · Service › Image version clickhouse (registry)",
+      "plausible · Service › Image version plausible (registry)",
+      "plausible · Service › Image version postgresql (registry)",
+      "shop-db · postgresql › Image version (registry)",
+      "shop-frontend · App › Image version (registry)",
+    ]);
+    expect(reg.find((i) => i.tree.at(-1) === "shop-frontend · App")!.tree).toEqual(["shop", "staging", "shop-frontend · App"]);
+    expect(reg.every((i) => i.hint === `postgres@sha256:${"c".repeat(64)}`)).toBe(true);
     expect(at("/data/coolify/backups/databases/my-team-0/shop-db-a1b2c3d4")?.tree).toEqual(["shop", "production", "shop-db · postgresql"]);
   });
 

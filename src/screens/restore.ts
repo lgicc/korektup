@@ -5,18 +5,20 @@
  * lock is held, so no backup reads half-restored data.
  */
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { DEV, P } from "../constants.ts";
+import { DEV, HOST_SAFE, HOSTNAME, P } from "../constants.ts";
 import { cfg, resticEnv, resticPath, S } from "../config/store.ts";
 import { excludePatterns } from "../generators/backup-script.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
-import { fmtBytes, pad2, stamp } from "../lib/format.ts";
+import { fmtBytes, nowStr, pad2, stamp } from "../lib/format.ts";
 import { globEscape } from "../lib/shell.ts";
 import { clean, lastLines, vis } from "../lib/text.ts";
 import { cmpVer } from "../lib/version.ts";
 import { isSafePath } from "../config/schema.ts";
+import { sendMail } from "../services/mail.ts";
 import { resticVersion } from "../services/restic.ts";
 import { changedSince, parseImages, pinRef, relevantImages, tarOf, type ImageRecord } from "../services/images.ts";
+import { appTarget, DropInError, localDropIn, PIN_STEP, pinInCoolify, pinTarget, queueRollback, reportFailure, waitDeployment, waitPinned, type PinTarget } from "../services/coolify-dropin.ts";
 import { LISTED_DIRS, MOCK_PATHS, mockRestoreItems, restoreItems, teamDirs, type RestoreItem } from "../services/restore-tree.ts";
 import { containersUsing, dedupeNested, dockerContainers } from "../services/scan.ts";
 import { startContainers, stopContainers } from "../system/containers.ts";
@@ -312,14 +314,16 @@ async function showImageInfo(records: ImageRecord[], roots: string[], loading: I
   }
 }
 
-/** Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. */
-async function loadImages(snap: Snapshot, list: ImageRecord[]) {
+/** Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. Returns the images now in Docker. */
+async function loadImages(snap: Snapshot, list: ImageRecord[]): Promise<ImageRecord[]> {
   const dir = `${P.tmp}/images-${stamp()}`;
+  const done: ImageRecord[] = [];
   try {
-    for (const x of list) {
+    for (const x of list.filter((r) => r.local)) {
       const label = x.resource || x.container;
       if (!mock() && (await run("docker", ["image", "inspect", "--format", "{{.Id}}", x.id], { timeout: 15000 })).code === 0) {
         log.info(t("restore.images.already", { name: label }));
+        done.push(x);
         continue;
       }
       const ok = await task(t("restore.images.loading", { name: label }), async () => {
@@ -327,11 +331,117 @@ async function loadImages(snap: Snapshot, list: ImageRecord[]) {
         if (r.code !== 0) return false;
         return (await act("docker", ["load", "-i", `${dir}${tarOf(x)}`], { timeout: 3600000 })).code === 0;
       });
-      if (ok) log.ok(t("restore.images.loaded", { name: label }));
+      if (ok) { log.ok(t("restore.images.loaded", { name: label })); done.push(x); }
       else log.err(t("restore.images.loadFailed", { name: label }));
     }
   } finally {
     if (!DEV) rmSync(dir, { recursive: true, force: true });
+  }
+  return done;
+}
+
+/** One entry per resource for the report mail, with its Coolify page or the issue link. */
+export interface Outcome { ok: boolean; text: string; hint?: string; url?: string; issue?: string }
+
+/** The report follows the mail setting: "problems" only gets it when a drop-in failed. */
+const mailFor = (failed: boolean) => !!cfg.mail && (cfg.mail.mode === "always" || (cfg.mail.mode === "problems" && failed));
+
+async function dropInFailed(e: unknown, what: string, name: string, hint: string, out: Outcome[], url?: string) {
+  const detail = clean(e instanceof Error ? e.message : String(e)).slice(0, 300);
+  log.err(t("restore.dropin.failed", { name, detail }));
+  log.sub(c.gray(hint));
+  const issue = await reportFailure(e, what);
+  log.sub(t(mailFor(true) ? "restore.dropin.issueMailed" : "restore.dropin.issue"));
+  log.sub(c.accent(issue));
+  out.push({ ok: false, text: t("restore.dropin.failed", { name, detail }), hint, url, issue });
+}
+
+export function reportBody(head: string[], out: Outcome[]): string {
+  const failed = out.filter((o) => !o.ok).length;
+  const L = [t(failed ? "restore.mail.introFailed" : "restore.mail.intro", { host: HOSTNAME, n: failed }), "", ...head];
+  if (out.length) L.push("", t("restore.mail.images"));
+  for (const o of out) {
+    L.push("", `${o.ok ? "OK" : t("script.tag.error")}: ${o.text}`);
+    if (o.hint) L.push(`  ${o.hint}`);
+    if (o.url) L.push(`  ${t("restore.mail.coolify")} ${o.url}`);
+    if (o.issue) L.push(`  ${t("restore.mail.issue")}`, `  ${o.issue}`);
+  }
+  return L.join("\n") + "\n";
+}
+
+/** Subject like the backup mails: "[korektup] <tag> - <server> (<note>) - <time>". */
+export const reportSubject = (failed: boolean) =>
+  `[korektup] ${failed ? t("script.tag.error") : "OK"} - ${HOST_SAFE} (${t("restore.mail.note")}) - ${nowStr().slice(0, 16)}`;
+
+async function sendReport(head: string[], out: Outcome[]) {
+  const failed = out.some((o) => !o.ok);
+  if (!mailFor(failed)) return;
+  const subject = reportSubject(failed);
+  const r = await task(t("restore.mail.sending"), () => sendMail(subject, reportBody(head, out))).catch(() => ({ code: 1, out: "", err: "" }));
+  if (r.code !== 0) log.warn(t("restore.mail.failed"));
+}
+
+/** Loads the chosen images and lets Coolify run them again: a rollback for built apps, a pinned digest for registry images. */
+async function putBack(snap: Snapshot, list: ImageRecord[], out: Outcome[]) {
+  const loaded = await loadImages(snap, list);
+  const apps = loaded.flatMap((r) => { const a = appTarget(r); return a ? [{ r, a }] : []; });
+  const pinned = new Map<string, { name: string; kind: PinTarget["kind"]; uuid: string; pins: PinTarget[] }>();
+  for (const r of list) {
+    const p = pinTarget(r);
+    if (!p) continue;
+    const g = pinned.get(`${p.kind}:${p.uuid}`) ?? { name: r.resource || r.container, kind: p.kind, uuid: p.uuid, pins: [] };
+    if (!g.pins.some((x) => x.part === p.part)) g.pins.push(p);
+    pinned.set(`${p.kind}:${p.uuid}`, g);
+  }
+  for (const { r, a } of apps) {
+    const name = r.resource || r.container;
+    if (!(await confirm(t("restore.dropin.appConfirm", { name, commit: a.commit.slice(0, 7) }), true))) continue;
+    let url: string | undefined;
+    try {
+      const q = await task(t("restore.dropin.queueing", { name }), () => queueRollback(a));
+      url = q.url;
+      const d = await task(t("restore.dropin.deploying", { name }), () => waitDeployment(q.deployment));
+      if (d.status !== "finished") throw new DropInError("deployment", t("restore.dropin.deployStatus", { status: d.status }));
+      const text = d.built ? t("restore.dropin.rebuilt", { name }) : t("restore.dropin.appDone", { name, commit: a.commit.slice(0, 7) });
+      if (d.built) log.warn(text); else log.ok(text);
+      if (url) log.sub(c.gray(url));
+      out.push({ ok: true, text, url });
+    } catch (e) {
+      await dropInFailed(e, "application", name, t("restore.dropin.appManual", { commit: a.commit.slice(0, 7) }), out, url);
+      log.warn(t("restore.dropin.localNote"));
+      if (!(await confirm(t("restore.dropin.localConfirm", { name }), false))) continue;
+      try {
+        await task(t("restore.dropin.localRunning", { name }), () => localDropIn(a));
+        log.ok(t("restore.dropin.localDone", { name }));
+        out.push({ ok: true, text: t("restore.dropin.localDone", { name }), hint: t("restore.dropin.localNote"), url });
+      } catch (e2) {
+        await dropInFailed(e2, "application-local", name, t("restore.dropin.appManual", { commit: a.commit.slice(0, 7) }), out, url);
+      }
+    }
+  }
+  for (const g of pinned.values()) {
+    const { name, kind, uuid, pins } = g;
+    for (const p of pins) log.sub(c.gray(`${p.part ? p.part + ": " : ""}${p.pin}`));
+    if (!(await confirm(t("restore.dropin.pinConfirm", { name, n: pins.length }), true))) continue;
+    let url: string | undefined;
+    try {
+      const res = await task(t("restore.dropin.pinning", { name }), () => pinInCoolify(kind, uuid, pins));
+      url = res.url;
+      if (kind === "dockerimage") {
+        const d = await task(t("restore.dropin.deploying", { name }), () => waitDeployment(res.deployment!));
+        if (d.status !== "finished") throw new DropInError(PIN_STEP[kind], t("restore.dropin.deployStatus", { status: d.status }));
+      } else {
+        const ok = await task(t("restore.dropin.waitingPinned", { name }), () => waitPinned(kind, uuid, pins.map((p) => p.pin)));
+        if (!ok) throw new DropInError(PIN_STEP[kind], t("restore.dropin.pinTimeout"));
+      }
+      log.ok(t("restore.dropin.pinDone", { name }));
+      const undo = Object.entries(res.old).map(([part, old]) => t(kind === "dockerimage" ? "restore.dropin.undoTag" : "restore.dropin.undoImage", { part: part || name, old }));
+      for (const u of undo) log.sub(c.gray(u));
+      if (url) log.sub(c.gray(url));
+      out.push({ ok: true, text: t("restore.dropin.pinDone", { name }), hint: undo.join("\n  "), url });
+    } catch (e) {
+      await dropInFailed(e, kind, name, t(`restore.dropin.pinManual.${kind}`, { pin: pins.map((p) => p.pin).join(", ") }), out, url);
+    }
   }
 }
 
@@ -350,10 +460,14 @@ export async function restoreScreen() {
   await withPage(t("restore.title"), async () => {
     let stopped: string[] = [];
     let locked = false;
+    let images: ImageRecord[] = [];
+    let snapshot: Snapshot | null = null;
+    let head: string[] | null = null; // set once something was restored: then the report mail goes out
     try {
       const snaps = await task(t("restore.loading"), () => loadSnapshots(), { doneLabel: (s) => t("restore.found", { n: s.length }) });
       if (!snaps.length) { log.warn(t("restore.none")); await pressEnter(t("common.backToMenu")); return; }
       const snap = await chooseSnapshot(snaps);
+      snapshot = snap;
       const records = await task(t("restore.images.reading"), () => loadRecords(snap).catch(() => []), { transient: true });
       const sel = await chooseWhat(snap, records);
       const roots = sel.roots;
@@ -374,51 +488,56 @@ export async function restoreScreen() {
       if (roots.length) emit(`   ${c.gray(t("restore.summary.where"))} ${inPlace ? c.yellow(mode === "exact" ? t("restore.exact") : t("restore.inPlace")) : target}`);
       emit("");
 
+      const headFor = (where: string) => [
+        `${t("restore.summary.snapshot")} ${snap.short} · ${fmtTime(snap.time)} · ${snap.host}`,
+        ...sel.labels.map((l, i) => `${i ? " ".repeat(vis(t("restore.summary.what"))) : t("restore.summary.what")} ${l}`),
+        `${t("restore.summary.where")} ${where}`,
+      ];
       if (!roots.length) {
         if (!(await confirm(t("restore.images.confirmOnly", { n: sel.images.length }), true))) throw new CancelError();
-        await loadImages(snap, sel.images);
+        images = sel.images;
+        head = headFor("docker");
         record(t("restore.record", { snapshot: snap.short, what: sel.labels.join(", "), target: "docker" }));
-        emit("");
-        await pressEnter(t("common.backToMenu")).catch(() => undefined);
-        return;
-      }
+      } else {
 
-      await checkSpace(snap, roots, target, mode);
-      await showImageInfo(records, roots, sel.images);
+        await checkSpace(snap, roots, target, mode);
+        await showImageInfo(records, roots, sel.images);
 
-      // Always limited to the chosen paths – nothing else of the snapshot, and with --delete
-      // nothing outside of them is ever touched.
-      const args = ["restore", snap.id, "--target", target, ...includeArgs(roots)];
-      if (mode === "exact") {
-        // what the backup left out on purpose (caches, logs, deselected folders) is not deleted either
-        const ex = excludePatterns(cfg.paths ?? []);
-        args.push("--delete", ...[...ex.global, ...ex.deselected].flatMap((e) => ["--exclude", e]));
-      }
-
-      if (inPlace) {
-        log.warn(t("restore.inPlaceWarning", { what: roots.join(", ") }));
-        const ok = await acquireUpdateLock({ waitSec: 6 * 3600, kind: "restore", onWait: () => log.info(t("restore.waitingForBackup")) });
-        if (!ok) throw new StepError(t("restore.backupTooLong"));
-        locked = true;
-        if (mode === "exact") await previewDeletions(args, roots);
-        const names = await affectedContainers(roots);
-        if (!(await confirm(t("restore.inPlaceConfirm"), false))) throw new CancelError();
-        if (names.length) {
-          await task(t("restore.containers.stopping", { n: names.length }), async () => { stopped = await stopContainers(names); });
+        // Always limited to the chosen paths – nothing else of the snapshot, and with --delete
+        // nothing outside of them is ever touched.
+        const args = ["restore", snap.id, "--target", target, ...includeArgs(roots)];
+        if (mode === "exact") {
+          // what the backup left out on purpose (caches, logs, deselected folders) is not deleted either
+          const ex = excludePatterns(cfg.paths ?? []);
+          args.push("--delete", ...[...ex.global, ...ex.deselected].flatMap((e) => ["--exclude", e]));
         }
-      } else if (!(await confirm(t("restore.start"), true))) throw new CancelError();
 
-      args.push("--verify");
-      const r = await task(t("restore.running"), (tc) => (mock()
-        ? (log.dev(`$ restic ${args.join(" ")}`), new Promise<{ code: number; out: string; err: string }>((res) => setTimeout(() => res({ code: 0, out: "", err: "" }), 900)))
-        : run(bin(), args, { env: { ...resticEnv(), RESTIC_PROGRESS_FPS: "1" }, onLine: (l) => tc.detail(l) })));
-      if (r.code !== 0) throw new StepError(t("restore.failed", { code: r.code }), r.err.trim() ? [lastLines(r.err, 3)] : []);
-      const summary = lastLines(r.out, 2);
-      if (summary) log.sub(c.gray(summary));
-      log.ok(inPlace ? t("restore.doneInPlace") : t("restore.done", { target }));
-      if (sel.images.length) await loadImages(snap, sel.images);
-      if (!inPlace) log.info(t("restore.doneHint", { dir: roots.length === 1 ? `${target}${roots[0]}` : target }));
-      record(t("restore.record", { snapshot: snap.short, what: sel.labels.join(", "), target: inPlace ? t("restore.inPlace") : target }));
+        if (inPlace) {
+          log.warn(t("restore.inPlaceWarning", { what: roots.join(", ") }));
+          const ok = await acquireUpdateLock({ waitSec: 6 * 3600, kind: "restore", onWait: () => log.info(t("restore.waitingForBackup")) });
+          if (!ok) throw new StepError(t("restore.backupTooLong"));
+          locked = true;
+          if (mode === "exact") await previewDeletions(args, roots);
+          const names = await affectedContainers(roots);
+          if (!(await confirm(t("restore.inPlaceConfirm"), false))) throw new CancelError();
+          if (names.length) {
+            await task(t("restore.containers.stopping", { n: names.length }), async () => { stopped = await stopContainers(names); });
+          }
+        } else if (!(await confirm(t("restore.start"), true))) throw new CancelError();
+
+        args.push("--verify");
+        const r = await task(t("restore.running"), (tc) => (mock()
+          ? (log.dev(`$ restic ${args.join(" ")}`), new Promise<{ code: number; out: string; err: string }>((res) => setTimeout(() => res({ code: 0, out: "", err: "" }), 900)))
+          : run(bin(), args, { env: { ...resticEnv(), RESTIC_PROGRESS_FPS: "1" }, onLine: (l) => tc.detail(l) })));
+        if (r.code !== 0) throw new StepError(t("restore.failed", { code: r.code }), r.err.trim() ? [lastLines(r.err, 3)] : []);
+        const summary = lastLines(r.out, 2);
+        if (summary) log.sub(c.gray(summary));
+        log.ok(inPlace ? t("restore.doneInPlace") : t("restore.done", { target }));
+        if (sel.images.length) images = sel.images;
+        if (!inPlace) log.info(t("restore.doneHint", { dir: roots.length === 1 ? `${target}${roots[0]}` : target }));
+        record(t("restore.record", { snapshot: snap.short, what: sel.labels.join(", "), target: inPlace ? t("restore.inPlace") : target }));
+        head = headFor(inPlace ? (mode === "exact" ? t("restore.exact") : t("restore.inPlace")) : target);
+      }
     } catch (e) {
       if (e instanceof CancelError) log.info(`↩ ${t("restore.cancelled")}`);
       else if (e instanceof StepError) { log.err(e.message); for (const h of e.hints) log.sub(c.gray(clean(h))); }
@@ -431,6 +550,12 @@ export async function restoreScreen() {
       }
       if (locked) releaseUpdateLock();
     }
+    // after the stopped containers are back: a rollback replaces them
+    const out: Outcome[] = [];
+    if (images.length && snapshot) {
+      await putBack(snapshot, images, out).catch((e) => (e instanceof CancelError ? log.info(`↩ ${t("restore.dropin.cancelled")}`) : log.err(clean(String((e as Error).message ?? e)))));
+    }
+    if (head) await sendReport(head, out);
     emit("");
     await pressEnter(t("common.backToMenu")).catch(() => undefined);
   });

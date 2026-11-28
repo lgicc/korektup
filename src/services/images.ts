@@ -33,6 +33,7 @@ const ID = /^sha256:[0-9a-f]{64}$/;
  */
 export const COOLIFY_BUILT = /^[a-z0-9]{24}([_-][a-z0-9_.-]+)?:/;
 const REF = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
+export const isImageRef = (s: string) => REF.test(s);
 
 /** Reads images.tsv as backup.sh writes it (write_images in generators/backup-script.ts). */
 export function parseImages(text: string): ImageRecord[] {

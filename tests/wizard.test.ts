@@ -117,6 +117,8 @@ describe("restore and uninstall (DEV)", () => {
     expect(s).toMatch(/Restored to \/root\/korektup-restore\/\S+ and verified/);
     expect(s).toContain("docker load -i /opt/korektup/tmp/");
     expect(s).toMatch(/Image of k8s3j2wq loaded/);
+    expect(s).toContain("KT_COMMIT=4f2a9c1e coolify php");
+    expect(s).toContain("k8s3j2wq runs commit 4f2a9c1 again");
     expect(o.actions.some((a) => a.startsWith("Restored shop-frontend · App › "))).toBe(true);
   }, 120000);
 
