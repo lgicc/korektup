@@ -46,8 +46,10 @@ const SYSTEM_PREFIXES = [
   "/proc", "/sys", "/dev", "/run", "/var/run", "/etc", "/usr", "/lib", "/lib64", "/bin", "/sbin", "/boot", "/tmp",
   "/var/lib/docker", "/var/log", "/var/cache", "/var/tmp", "/snap", "/root/.ssh", INSTALL_DIR,
 ];
-const DB_RE = /postgres|mysql|maria|mongo|redis|keydb|dragonfly|clickhouse|(^|[-_])db([-_]|$)/i;
 const SAFE_NAME = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** Only what Coolify itself labels as a database (standalone database or database part of a service). */
+const isDb = (r: Resource | null | undefined) => !!r && (r.kind === "database" || !!r.dbType);
 
 export function bindCandidate(src: string): boolean {
   if (!isSafePath(src)) return false;
@@ -110,11 +112,11 @@ export function classify(input: ScanInput): ScanItem[] {
   const items: ScanItem[] = [];
   const byUuid = new Map<string, Resource>();
   const owner = new Map<string, { res: Resource | null; coolify: boolean; users: string[] }>(); // volume name / bind source → owner
-  const dbContainers: { name: string; res: Resource }[] = [];
+  const resContainers: { name: string; res: Resource }[] = [];
   for (const c of input.containers) {
     const res = resourceOf(c.labels, c.name);
     if (res && !byUuid.has(res.uuid)) byUuid.set(res.uuid, res);
-    if (res && (res.kind === "database" || res.dbType || DB_RE.test(c.name))) dbContainers.push({ name: c.name, res });
+    if (res) resContainers.push({ name: c.name, res });
     for (const key of [...c.volumes.map((v) => `v:${v}`), ...c.binds.map((b) => `b:${b}`)]) {
       const o = owner.get(key) ?? { res: null, coolify: false, users: [] };
       if (!o.res && res) o.res = res;
@@ -145,7 +147,7 @@ export function classify(input: ScanInput): ScanItem[] {
         if (!isSafePath(path)) continue;
         const folder = rel.split("/").pop() ?? rel;
         // Coolify names the folder "<name>-<container>" (container = uuid, or "<db>-<serviceUuid>" in a service)
-        const hit = dbContainers.find((x) => folder === x.name || folder.endsWith(`-${x.name}`));
+        const hit = resContainers.find((x) => folder === x.name || folder.endsWith(`-${x.name}`));
         items.push(hit
           ? { path, root: dir, tree: resourceTree(hit.res), label: t("services.scan.item.dumps"), hint: hit.res.part ? `→ ${hit.res.part}` : t("services.scan.item.dumpsHint"), badge: "DB" }
           : { path, root: dir, tree: [groupName.unassigned()], label: clean(`backups/${rel}`), hint: t("services.scan.item.dumpsNoResource"), badge: "DB" });
@@ -166,7 +168,7 @@ export function classify(input: ScanInput): ScanItem[] {
     items.push({
       path: v.mountpoint, tree: place(o), label: t("services.scan.item.volume", { name: volumeLabel(v.name) }),
       hint: users.length ? "→ " + users.join(", ") : t("services.scan.unused"),
-      badge: DB_RE.test(v.name) || users.some((u) => DB_RE.test(u)) || !!o?.res?.dbType ? "DB" : undefined,
+      badge: isDb(o?.res) ? "DB" : undefined,
     });
   }
 
@@ -259,7 +261,7 @@ export async function containerChoices(): Promise<{ name: string; tree: string[]
       name: c.name,
       tree: res ? resourceTree(res) : [isCoolifyItself(c) ? groupName.coolify() : groupName.other()],
       hint: [res?.part, c.running ? "" : t("services.scan.stopped")].filter(Boolean).join(" · "),
-      db: !!(res?.kind === "database" || res?.dbType || DB_RE.test(c.name)),
+      db: isDb(res),
       running: !!c.running,
     };
   }).sort((a, b) => a.tree.join("\0").localeCompare(b.tree.join("\0")) || a.name.localeCompare(b.name));
