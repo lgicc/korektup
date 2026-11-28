@@ -7,7 +7,8 @@
     "error": "Fehler",
     "exitCode": "Exit-Code {code}",
     "backToMenu": "zurück zum Menü",
-    "checkInternet": "Prüfe die Internetverbindung des Servers (api.github.com)."
+    "checkInternet": "Prüfe die Internetverbindung des Servers (api.github.com).",
+    "backToSettings": "zurück zu den Einstellungen"
   },
   "validate": {
     "port": "Port muss zwischen 1 und 65535 liegen",
@@ -736,7 +737,8 @@
       "extraPaths": "Eigene Ordner",
       "saveImages": "Selbst gebaute Images sichern",
       "stopContainers": "Während Backup stoppen",
-      "hooks": "Eigene Skripte"
+      "hooks": "Eigene Skripte",
+      "databases": "Datenbank-Backups"
     },
     "keep": {
       "keepDaily": "Tägliche Snapshots",
@@ -879,6 +881,9 @@
     },
     "dumps": {
       "keepNone": "Behalte mindestens einen stündlichen oder täglichen Dump-Snapshot."
+    },
+    "databases": {
+      "value": "Zeitpläne aus Coolify ansehen"
     }
   },
   "help": {
@@ -1331,5 +1336,36 @@
   },
   "guard": {
     "conflict": "Ein anderer Server hat am {when} unter dem Namen {host} ein Backup gemacht – das Aufräumen (forget/prune) wird übersprungen, damit keine Backups eines der Server gelöscht werden. Ist der andere Server endgültig weg, erledigt sich das nach 7 Tagen von selbst; sonst einem der beiden einen eigenen Namen geben (korektup → Einstellungen → Einrichtung erneut ausführen)."
+  },
+  "databases": {
+    "loading": "Lese die Datenbank-Backups von Coolify",
+    "none": "In Coolify sind keine Datenbank-Backups eingerichtet. Du stellst sie in Coolify pro Datenbank ein (Backups).",
+    "intro": "Diese Zeitpläne stellt Coolify ein. korektup sichert jeden fertigen Dump wenige Minuten danach.",
+    "unknown": "unbekannte Datenbank",
+    "coolify": "Coolify: ",
+    "korektupLabel": "korektup:",
+    "disabled": "ausgeschaltet",
+    "noDump": "noch kein Dump",
+    "last": "letzter Dump {when} ({status})",
+    "status": {
+      "success": "erfolgreich",
+      "failed": "fehlgeschlagen",
+      "running": "läuft"
+    },
+    "korektup": {
+      "saved": "gesichert",
+      "pending": "wird beim nächsten Check gesichert (alle 5 Minuten)",
+      "notInBackup": "Instanz nicht im Backup"
+    },
+    "freq": {
+      "every_minute": "jede Minute",
+      "hourly": "stündlich",
+      "daily": "täglich",
+      "weekly": "wöchentlich",
+      "monthly": "monatlich",
+      "yearly": "jährlich",
+      "cron": "Cron {cron}"
+    },
+    "title": "Datenbank-Backups"
   }
 }

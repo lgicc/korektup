@@ -7,7 +7,8 @@
     "error": "Error",
     "exitCode": "exit code {code}",
     "backToMenu": "back to menu",
-    "checkInternet": "Check the server's internet connection (api.github.com)."
+    "checkInternet": "Check the server's internet connection (api.github.com).",
+    "backToSettings": "back to the settings"
   },
   "validate": {
     "port": "Port must be between 1 and 65535",
@@ -736,7 +737,8 @@
       "extraPaths": "Own folders",
       "stopContainers": "Stop during backup",
       "saveImages": "Save self-built images",
-      "hooks": "Own scripts"
+      "hooks": "Own scripts",
+      "databases": "Database backups"
     },
     "keep": {
       "keepDaily": "Daily snapshots",
@@ -879,6 +881,9 @@
     },
     "dumps": {
       "keepNone": "Keep at least one hourly or daily dump snapshot."
+    },
+    "databases": {
+      "value": "view Coolify's schedules"
     }
   },
   "help": {
@@ -1331,5 +1336,36 @@
   },
   "guard": {
     "conflict": "Another server made a backup under the name {host} on {when} – the cleanup (forget/prune) is skipped so neither server's backups are deleted. If that server is gone for good, this resolves itself after 7 days; otherwise give one of them its own name (korektup → Settings → Run the setup again)."
+  },
+  "databases": {
+    "loading": "Reading Coolify's database backups",
+    "none": "No database backups are set up in Coolify. They are set per database in Coolify (Backups).",
+    "intro": "Coolify sets these schedules. korektup backs up every finished dump a few minutes later.",
+    "unknown": "unknown database",
+    "coolify": "Coolify: ",
+    "korektupLabel": "korektup:",
+    "disabled": "switched off",
+    "noDump": "no dump yet",
+    "last": "last dump {when} ({status})",
+    "status": {
+      "success": "successful",
+      "failed": "failed",
+      "running": "running"
+    },
+    "korektup": {
+      "saved": "backed up",
+      "pending": "is backed up at the next check (every 5 minutes)",
+      "notInBackup": "instance not in the backup"
+    },
+    "freq": {
+      "every_minute": "every minute",
+      "hourly": "hourly",
+      "daily": "daily",
+      "weekly": "weekly",
+      "monthly": "monthly",
+      "yearly": "yearly",
+      "cron": "cron {cron}"
+    },
+    "title": "Database backups"
   }
 }

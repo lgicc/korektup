@@ -13,6 +13,7 @@ import { regenerate } from "../steps/state.ts";
 import { record } from "../system/session.ts";
 import { ask, CancelError, log, StepError, task, withPage } from "../ui/page.ts";
 import { checkboxWidget, confirm, editList, formWidget, input, pressEnter, type FormField } from "../ui/widgets/index.ts";
+import { databasesView } from "./databases.ts";
 import { hooksMenu, hooksSummary } from "./hooks.ts";
 import { mailMenu, mailSummary } from "./mail.ts";
 import { showRecovery } from "./recovery.ts";
@@ -87,6 +88,7 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
   const fields: FormField[] = [
     { id: "time", label: t("settings.fields.time"), section: t("settings.sections.schedule"), edit: true, value: () => clock(draft.backupTime), adjust: (d) => { draft.backupTime = shiftTime(draft.backupTime, d * 15); } },
     { id: "scan", label: t("settings.fields.scan"), value: () => scanLabel(draft), adjust: (d) => { draft.scan = cycle(SCANS, draft.scan, d); } },
+    ...(o.full ? [{ id: "databases", label: t("settings.fields.databases"), value: () => c.gray(t("settings.databases.value")) }] : []),
     { id: "auto", label: t("settings.fields.newFolders"), value: () => (draft.autoInclude ? t("settings.newFolders.auto") : t("settings.newFolders.report")), adjust: () => { draft.autoInclude = !draft.autoInclude; } },
     keep("keepDaily", t("settings.sections.retention")),
     keep("keepWeekly"),
@@ -138,6 +140,8 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
         })).map((x) => (x.length > 1 ? x.replace(/\/+$/, "") : x)).filter((x, i, a) => a.indexOf(x) === i);
       } else if (action === "stop") {
         draft.stopContainers = await chooseStopContainers(draft.stopContainers);
+      } else if (action === "databases") {
+        await databasesView();
       } else if (action === "hooks") {
         await hooksMenu();
       } else if (action === "monitor") {
