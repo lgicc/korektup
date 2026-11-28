@@ -1,0 +1,1285 @@
+{
+  "common": {
+    "yes": "Yes",
+    "no": "No",
+    "none": "none",
+    "off": "off",
+    "error": "Error",
+    "exitCode": "exit code {code}",
+    "backToMenu": "back to menu",
+    "checkInternet": "Check the server's internet connection (api.github.com)."
+  },
+  "validate": {
+    "port": "Port must be between 1 and 65535",
+    "hostname": "Please enter a valid hostname",
+    "username": "Only letters, digits, . _ - allowed",
+    "repoPath": "Only letters, digits, . _ - / allowed (no \"..\")",
+    "minChars": "At least {n} characters",
+    "smtpUser": "Invalid characters in the user name",
+    "email": "Please enter a valid e-mail address",
+    "emails": "1–10 valid addresses, separated by commas",
+    "time": "Format HH:MM, e.g. 03:00",
+    "number999": "A number from 0 to 999",
+    "noControlChars": "No control characters allowed",
+    "url": "Please enter a valid http(s) URL"
+  },
+  "format": {
+    "clock": "{time}",
+    "justNow": "just now",
+    "minutesAgo": "{n} min ago",
+    "today": "today {time}",
+    "yesterday": "yesterday {time}",
+    "tomorrow": "tomorrow {time}",
+    "date": "{month}/{day} {time}",
+    "serverTime": "server time"
+  },
+  "ui": {
+    "aborted": "Aborted.",
+    "more": "more",
+    "devBadge": "DEV – simulation",
+    "noTerminal": "No interactive terminal",
+    "renderError": "Display error: {message}",
+    "page": {
+      "earlier": "{n} earlier lines · PgUp",
+      "later": "{n} more lines · PgDn",
+      "wait": "please wait …",
+      "moreLines": "… {n} more lines"
+    },
+    "confirm": {
+      "hints": "←→ choose · y/n · enter confirm · esc back",
+      "yesKey": "y",
+      "noKey": "n"
+    },
+    "select": {
+      "hints": "↑↓ choose · enter confirm · esc back"
+    },
+    "pause": {
+      "hints": "enter continue · PgUp/PgDn scroll history"
+    },
+    "form": {
+      "hints": "↑↓ field · ←→ change value · enter edit/run · esc discard"
+    },
+    "fields": {
+      "hints": "tab/↑↓ field · ←→ change choice · enter next/save · esc back"
+    },
+    "input": {
+      "hints": "enter confirm · esc back",
+      "hintsDefault": "enter confirm (empty = default) · esc back",
+      "hintsDev": "enter confirm · tab fill in example (DEV) · esc back",
+      "required": "Please enter a value"
+    },
+    "checkbox": {
+      "hints": "↑↓ move · space toggle (on a group: all of it) · ← → fold/unfold · type = search · enter apply · esc back",
+      "summary": "{n} of {total} selected",
+      "noMatches": "no matches for \"{query}\"",
+      "more": "{n} more",
+      "searchPlaceholder": "type to search",
+      "selected": "selected",
+      "selectOne": "Select at least one entry",
+      "groupInfo": "{n} entries in this group"
+    },
+    "secret": {
+      "hints": "c copy to clipboard (OSC 52) · enter: saved it, continue",
+      "summary": "Password shown",
+      "label": "Store this password in your password manager now:",
+      "warning": "Without it, the backups cannot be restored – not even by Hetzner.",
+      "copied": "Copied to the clipboard",
+      "disappears": "The password disappears from the screen when you continue."
+    },
+    "list": {
+      "hints": "↑↓ select · enter edit · type to add · del remove · esc done",
+      "duplicate": "Already in the list"
+    }
+  },
+  "system": {
+    "devWrite": "would write {file} ({mode}, {lines} lines)",
+    "notADirectory": "{dir} exists but is not a directory",
+    "notADirectoryHint": "Move it out of the way and run the step again.",
+    "notRootOwned": "{dir} does not belong to root (uid {uid})",
+    "notRootOwnedHint": "Check who created {dir} – korektup only trusts directories owned by root.",
+    "download": {
+      "failed": "Download failed (HTTP {status})",
+      "noSums": "SHA256SUMS could not be loaded (HTTP {status})",
+      "badSum": "Checksum does not match – file discarded",
+      "noSig": "The release signature (SHA256SUMS.sig) could not be loaded (HTTP {status}) – unsigned releases are not installed",
+      "badSig": "The release signature is invalid – nothing was installed"
+    },
+    "timeout": "aborted after {s}s (timeout)",
+    "commandFailed": "{what} failed ({code})"
+  },
+  "labels": {
+    "scan": {
+      "off": "no automatic scan",
+      "hourly": "scan hourly",
+      "daily": "scan daily at {time}"
+    },
+    "retention": "{d} daily · {w} weekly · {m} monthly · {y} yearly",
+    "settingsSummary": "daily {time} · {retention} · {scan}",
+    "mailMode": {
+      "always": "after every backup",
+      "problems": "only on problems",
+      "off": "paused"
+    },
+    "state": {
+      "done": "done",
+      "ready": "open",
+      "warn": "warning",
+      "error": "error",
+      "locked": "locked"
+    },
+    "repoHome": "home directory",
+    "autoUpdate": {
+      "off": "off",
+      "minor": "only v{major}.x (recommended)",
+      "all": "all new versions"
+    }
+  },
+  "services": {
+    "restic": {
+      "notInitialized": "not initialised yet",
+      "wrongPassword": "Wrong repository password",
+      "exitCode": "restic exit code {code}",
+      "noSig": "The restic signature (SHA256SUMS.asc) could not be loaded (HTTP {status})",
+      "noGpg": "gpgv/gpg is missing – the restic signature cannot be checked (apt install gpgv)",
+      "badSig": "The GPG signature of the restic release is invalid – nothing was installed"
+    },
+    "scan": {
+      "coolify": {
+        "source": "Installation, .env & compose files (important!)",
+        "ssh": "SSH keys of connected servers (important!)",
+        "applications": "Configuration of your applications",
+        "databases": "Configuration of your databases",
+        "services": "Configuration of your services",
+        "backups": "Local database backups made by Coolify",
+        "proxy": "Traefik/Caddy configuration & certificates",
+        "sentinel": "Sentinel monitoring",
+        "metrics": "Metrics",
+        "webhooks-during-maintenance": "Webhooks in maintenance mode"
+      },
+      "anonymous": "(anonymous)",
+      "groupVolumes": "Docker volumes",
+      "groupBinds": "Bind mounts",
+      "unused": "not used by any container",
+      "sizes": "measuring sizes {done}/{total} …",
+      "tree": {
+        "coolify": "Coolify itself",
+        "unassigned": "Not assigned",
+        "other": "Not deployed by Coolify",
+        "unused": "Unused volumes",
+        "application": "App",
+        "service": "Service",
+        "database": "Database"
+      },
+      "item": {
+        "config": "Configuration",
+        "noResource": "no Coolify resource with this ID any more",
+        "dumps": "Database backups (Coolify)",
+        "dumpsHint": "dumps from Coolify's scheduled backups",
+        "dumpsNoResource": "dumps of a database that no longer exists",
+        "coolifyDumps": "Coolify's own database (dumps)",
+        "volume": "Volume {name}",
+        "bind": "Folder {path}"
+      },
+      "stopped": "stopped"
+    },
+    "ssh": {
+      "devScan": "ssh-keyscan -p {port} {host} → compare with Hetzner fingerprints → {file}",
+      "hostKeyKnown": "Host key of {host} is already known",
+      "scanning": "Fetching host key of {host}",
+      "noHostKey": "No host key received from {host}:{port}",
+      "reachabilityHint": "Is the Storage Box reachable and SSH enabled (port 23)?",
+      "noFingerprints": "Could not read the received host key",
+      "matchesHetzner": "Host key matches the fingerprints published by Hetzner",
+      "unknownFingerprint": "The host key does not match any fingerprint published by Hetzner!",
+      "compareWith": "Compare it with {url} before you continue.",
+      "trustServer": "Trust this server anyway?",
+      "recordHostKey": "Host key of {host} verified and saved",
+      "devRemoveKey": "remove korektup's key"
+    }
+  },
+  "script": {
+    "header": {
+      "doNotEdit": "do not edit, changes will be overwritten.",
+      "changeVia": "Change settings with: korektup",
+      "deselected": "deselected in korektup (inside a folder that is backed up)"
+    },
+    "tag": {
+      "warn": "WARNING",
+      "error": "ERROR"
+    },
+    "msg": {
+      "aborted": "Backup aborted",
+      "failedAt": "Failed during: {phase} (line {line})",
+      "exitCode": "Aborted with exit code {code}",
+      "noPaths": "None of the backup paths exists",
+      "backupFailed": "restic backup failed (exit code {code})",
+      "stuck": "The previous backup has been running since {since} and seems to be stuck – check it with: ps aux | grep restic",
+      "updateTooLong": "An update has been running for over an hour – this backup did not run. Check: ps aux | grep korektup",
+      "hookFailed": "The own script {name} failed – no backup was made",
+      "startFailed": "Containers could not be started again: {names} – start them by hand: docker start {names}",
+      "restoreTooLong": "A restore has been running for over an hour – this backup did not run. Check: ps aux | grep restic",
+      "checkFailed": "The integrity check found errors in the repository – run restic check by hand and look at the output"
+    },
+    "phase": {
+      "start": "Start",
+      "paths": "Checking paths",
+      "backup": "Backup",
+      "retention": "Retention (forget/prune)",
+      "check": "Integrity check",
+      "finish": "Finish",
+      "prune": "Cleaning up the repository (prune)",
+      "prepare": "Preparing (own script, stopping containers)"
+    },
+    "mail": {
+      "title": "korektup: {label}",
+      "server": "Server",
+      "result": "Result",
+      "start": "Start",
+      "duration": "Duration",
+      "repository": "Repository",
+      "paths": "Paths",
+      "snapshot": "Snapshot",
+      "snapshots": "Snapshots",
+      "pathsValue": "{n} backed up",
+      "snapshotsValue": "{n} in the repository",
+      "summary": "Summary:",
+      "space": "Storage Box disk space:",
+      "changes": "Changes since the last report:",
+      "warnings": "Warnings:",
+      "lastLines": "Last log lines:",
+      "fullLog": "Full log on the server: {file}"
+    },
+    "log": {
+      "noCurl": "curl not found – e-mail report skipped",
+      "mailSent": "E-mail report sent to {to}",
+      "mailFailed": "E-mail report could not be sent: {error}",
+      "alreadyRunning": "Another backup is already running – exiting.",
+      "pathMissing": "{path} does not exist – skipped (a warning follows if it is still missing at the next backup)",
+      "starting": "Starting backup of {n} paths to {repo}",
+      "incomplete": "Some files could not be read – the snapshot is incomplete.",
+      "retention": "Applying retention ({retention})",
+      "check": "Integrity check: part {part} of {parts} of the data (about {percent} %)",
+      "finished": "{message} (duration: {s}s, snapshot {snapshot})",
+      "noCurlPing": "curl not found – heartbeat ping skipped",
+      "pingFailed": "Heartbeat ping failed (monitoring URL not reachable)",
+      "pathStillMissing": "{path} is still missing (since {since}) – skipped. If it was removed on purpose: korektup → Choose backup paths, deselect it",
+      "waitingForUpdate": "korektup/restic is being updated – the backup starts as soon as the update has finished",
+      "updateFinished": "Update finished – starting the backup",
+      "retry": "Attempt {n} failed (exit code {code}) – trying again in {s} s",
+      "prune": "Cleaning up the repository (prune, about once a week)",
+      "hookUnsafe": "{file} is not run: it must be a regular, executable file owned by root that nobody else can write (chown root:root, chmod 700)",
+      "hookRunning": "Running own script {name}",
+      "hookFailed": "Own script {name} failed (exit code {code})",
+      "noDocker": "docker not found – the containers to stop keep running",
+      "stopFailed": "Container {name} could not be stopped – it is backed up while running",
+      "stopped": "Stopped for the backup: {names}",
+      "started": "Started again: {names}",
+      "leftoverStarted": "Started containers an interrupted run had left stopped: {names}",
+      "waitingForRestore": "A restore is running – the backup starts as soon as it has finished"
+    },
+    "result": {
+      "ok": "Backup successful",
+      "warn": "Backup finished with warnings"
+    }
+  },
+  "cron": {
+    "changeVia": "Change the times with: korektup → Settings",
+    "scan": "Look for new folders/volumes and add them to the backup",
+    "backup": "Nightly backup",
+    "upgrade": "Automatic updates of korektup and/or restic (switch off in: korektup → Settings)"
+  },
+  "files": {
+    "envUsage": "For manual restic commands: source {file} && restic snapshots"
+  },
+  "steps": {
+    "common": {
+      "checking": "Checking current state",
+      "scanning": "Scanning folders and volumes",
+      "simulated": "simulated",
+      "needs": "needs {steps}",
+      "simulation": "simulation",
+      "cancelled": "cancelled – nothing changed",
+      "optionalQuestion": "Also run \"{step}\"?",
+      "runAllStopped": "Stopped – fix the problem above and start again.",
+      "allDone": "Everything is set up – nothing left to do.",
+      "setupComplete": "Setup complete!",
+      "setupCompleteHint": "Backups run automatically from now on.",
+      "scriptUpdated": "backup.sh updated",
+      "cronUpdated": "Cron jobs updated",
+      "sshUpdated": "SSH settings updated"
+    },
+    "harden": {
+      "title": "Self-protection",
+      "short": "Protection",
+      "desc": "Installs the program into a folder only root can access, creates the \"korektup\" command and fixes unsafe file permissions (keys, password, config).",
+      "onlyLinux": "Linux only",
+      "notInstalled": "not installed yet",
+      "devSourceMode": "started from source – a real setup installs the compiled executable to {file}",
+      "launcherOld": "launcher is outdated",
+      "copyDiffers": "installed copy differs from this version",
+      "unsafePerms": "unsafe permissions: {files}",
+      "done": "installed in {dir}",
+      "replaceCopy": "The installed copy differs. Replace it with this version?",
+      "installed": "Installed to {target}",
+      "commandCreated": "Command {cmd} created",
+      "permFixed": "Permissions of {file} set to {mode}",
+      "startedFileInsecure": "The file you started ({file}) can be modified by other users.",
+      "deleteStarted": "From now on use the \"korektup\" command and delete the downloaded file.",
+      "record": "korektup installed in {dir}",
+      "newerInstalled": "the installed v{installed} is newer than this file (v{running}) – it stays",
+      "newerKept": "This file is v{running}, the installed korektup is the newer v{installed} – it stays installed.",
+      "newerKeptHint": "To go back to an older version on purpose: Settings → Version."
+    },
+    "creds": {
+      "title": "Storage Box access",
+      "short": "Access",
+      "desc": "Asks for hostname, user, port and repository path of the Hetzner Storage Box. Existing values from the SSH config are suggested.",
+      "foundInSshConfig": "found in SSH config: {host}",
+      "notConfigured": "not configured yet",
+      "host": "Storage Box hostname",
+      "notStorageBox": "That does not look like a Hetzner Storage Box (*.your-storagebox.de) – continuing anyway.",
+      "user": "User",
+      "port": "SSH port",
+      "portHint": "Hetzner Storage Boxes use port 23 for SSH",
+      "repoPath": "Repository path on the Storage Box",
+      "repoPathHint": "folder in the Storage Box home, created automatically · empty or . = directly in the home",
+      "repoInHome": "The repository goes directly into the home of the Storage Box account.",
+      "checkingReachability": "Checking reachability of {host}:{port}",
+      "unreachable": "Not reachable right now – check that SSH is enabled for the Storage Box in the Hetzner console.",
+      "record": "Access saved: {user}@{host}:{port}, repository {repo}"
+    },
+    "sshkey": {
+      "title": "Create SSH key",
+      "short": "SSH key",
+      "desc": "Creates an ed25519 key without passphrase so backups can run unattended. An existing key is detected and never overwritten without asking.",
+      "pubMissing": "private key present, public key missing",
+      "missing": "no key yet",
+      "derive": "deriving public key",
+      "pubRestored": "Public key restored: {file}",
+      "recordDerived": "Public key derived from the existing private key",
+      "existsWarning": "A private key already exists. Overwriting it locks out every server that trusts it.",
+      "overwrite": "Really overwrite the key?",
+      "generating": "Generating ed25519 key",
+      "record": "SSH key created: {file}"
+    },
+    "sshconfig": {
+      "title": "Create SSH config",
+      "short": "SSH config",
+      "desc": "Adds the host alias \"{alias}\" that restic uses to reach the Storage Box. Unknown host keys are rejected (StrictHostKeyChecking yes). The previous config is backed up first.",
+      "missing": "no \"{alias}\" entry yet",
+      "present": "\"{alias}\" entry present",
+      "differs": "entry differs: {fields}",
+      "upToDate": "SSH config is already up to date",
+      "backedUp": "previous config backed up: {file}",
+      "record": "SSH config entry \"{alias}\" written"
+    },
+    "upload": {
+      "title": "Upload public key",
+      "short": "Key upload",
+      "desc": "First verifies the Storage Box host key against the fingerprints published by Hetzner, then installs the public key with install-ssh-key. This asks for the Storage Box password once (it is not stored).",
+      "touchesRemote": "~/.ssh/authorized_keys on the Storage Box",
+      "works": "key login works",
+      "notYet": "key login does not work yet",
+      "alreadyWorks": "Key login already works – nothing to do.",
+      "wasPresent": "The key was already on the Storage Box – login works.",
+      "intro": "The public key is now installed on {target}. You need the Storage Box password for this (Hetzner console → Storage Box → reset password, if unknown).",
+      "havePassword": "I have the password ready",
+      "enterPassword": "Enter the password of {target} (input is invisible):",
+      "devPrompt": "password prompt skipped",
+      "failed": "Upload failed (exit code {code})",
+      "hintPassword": "Wrong password? It can be reset in the Hetzner console.",
+      "hintSshSupport": "Is \"SSH support\" enabled for the Storage Box?",
+      "hintAlternative": "Alternative: {cmd}",
+      "hintManual": "Manually: {cmd}",
+      "testing": "Testing key login",
+      "testFailed": "Key was uploaded but login still fails",
+      "testHint": "Test manually: {cmd}",
+      "devDone": "Key upload simulated",
+      "done": "Key installed – login without password works",
+      "record": "Public key installed on {host}",
+      "uploading": "Uploading the public key to {target}",
+      "wrongPassword": "The Storage Box rejected the password"
+    },
+    "restic": {
+      "title": "Install restic",
+      "short": "restic",
+      "desc": "Downloads the latest restic release from GitHub, verifies its SHA256 checksum and the GPG signature of the restic developers (key built into korektup) and installs it.",
+      "notInstalled": "not installed",
+      "notExecutable": "{bin} cannot be executed",
+      "updateAvailable": "v{v} – v{latest} available",
+      "current": "current",
+      "unsupportedArch": "Unsupported architecture: {arch}",
+      "findingLatest": "Looking up the latest restic release",
+      "noLatest": "Could not determine the latest restic version",
+      "latestIs": "latest version: {v}",
+      "alreadyCurrent": "restic v{v} is already current",
+      "noBunzip": "bunzip2 is missing and apt-get is not available",
+      "noBunzipHint": "Install bzip2 with your package manager and run the step again.",
+      "installingBzip": "Installing bzip2",
+      "downloading": "Downloading {file}",
+      "devCompare": "compare checksum",
+      "downloaded": "{size} downloaded",
+      "devSimulated": "simulated",
+      "shaOk": "checksum + GPG signature ok",
+      "installing": "Installing to {file}",
+      "cannotRun": "{bin} was installed but cannot be executed",
+      "installed": "restic {v} installed",
+      "record": "restic v{v} installed to {bin}"
+    },
+    "password": {
+      "title": "Repository password",
+      "short": "Password",
+      "desc": "Generates a random 256-bit password (or takes an existing one) and stores it readable for root only. It is shown once so you can save it in your password manager.",
+      "missing": "no password yet",
+      "empty": "password file is empty",
+      "infoRepo": "Repository: {repo}",
+      "infoBox": "Storage Box: {host}",
+      "secretTitle": "restic repository password",
+      "existsQuestion": "A password is already stored. What do you want to do?",
+      "show": "Show password",
+      "showHint": "e.g. to save it in the password manager",
+      "setNew": "Set a new password",
+      "setNewHint": "existing backups stay readable",
+      "generate": "Generate a random password",
+      "generateHint": "recommended – 256 bit",
+      "enter": "Enter my own password",
+      "enterHint": "e.g. the password of existing backups (new server after a loss)",
+      "repeat": "Repeat password",
+      "mismatch": "The passwords do not match",
+      "saved": "Password saved to {file}",
+      "recordGenerated": "Random repository password generated ({file})",
+      "recordSaved": "Repository password saved ({file})",
+      "repoChange": "The repository already exists. The password is changed in the repository too (restic key passwd), so all existing backups stay readable. The old password file is kept as a backup copy.",
+      "reallyChange": "Change the repository password?",
+      "backedUp": "previous password kept in {file}",
+      "changingInRepo": "Changing the password in the repository",
+      "unchanged": "The password is unchanged",
+      "cannotCheck": "The repository could not be checked ({note}) – the password was not changed",
+      "cannotCheckHint": "Otherwise the existing backups might no longer open. Check the connection to the Storage Box and try again.",
+      "newKeyFailed": "The new password was added to the repository, but it does not open with it – the old password stays in use.",
+      "oldKeyKept": "The old password could not be removed from the repository – it still opens it. It is kept in {file}; remove it later with: restic key list / restic key remove <id>",
+      "oldKeyRemoved": "Password changed – the old one no longer opens the repository"
+    },
+    "repo": {
+      "title": "Initialise repository",
+      "short": "Repository",
+      "desc": "Creates the encrypted restic repository on the Storage Box. An existing repository is detected and reused.",
+      "touches": "restic repository on the Storage Box",
+      "checking": "Checking repository",
+      "exists": "Repository already exists: {repo}",
+      "checkPassword": "Is the repository password correct?",
+      "initializing": "Initialising {repo}",
+      "record": "Repository initialised: {repo}",
+      "otherPassword": "There already are backups at this location, but they were created with another password – e.g. by the server this one replaces.",
+      "otherPasswordHint": "Enter that password (from your recovery info / password manager). Without it the backups cannot be read – esc cancels.",
+      "existingPassword": "Password of the existing backups",
+      "stillWrong": "This password does not open the backups either.",
+      "passwordAccepted": "Password accepted – the existing backups are used",
+      "recordPassword": "Password of the existing backups stored",
+      "foreignBackups": "The repository holds backups of {n} other server(s), none of this one.",
+      "takeoverQuestion": "Does this server replace one of them?",
+      "takeover": "Yes – continue the backups of {host}",
+      "takeoverHint": "{n} snapshots, last {last} · one history, the retention also thins out the old ones",
+      "separate": "No – this is another server",
+      "separateHint": "keeps its own backups as {host}; the others stay untouched (and are never thinned out)",
+      "takenOver": "This server continues the backups of {host}",
+      "recordTakeover": "Continues the backups of {host}",
+      "keptSeparate": "This server keeps its own backups ({host})",
+      "takeoverReason": "backups continued",
+      "pinReason": "name of this server's backups fixed",
+      "takeoverRecent": "{host} made a backup only {last} – that server probably still runs.",
+      "takeoverRecentHint": "Continue its backups only if it is gone for good (or switch its backups off first). While both back up under one name, korektup pauses the cleanup (forget/prune) so no server's backups are deleted.",
+      "takeoverRecentConfirm": "Continue its backups anyway?"
+    },
+    "paths": {
+      "title": "Choose backup paths",
+      "short": "Paths",
+      "desc": "Scans /data/coolify, all Docker volumes and the bind mounts of the containers. Everything is preselected – you only deselect what should not be backed up. Deselected entries stay out during the automatic scan, too.",
+      "open": "not selected yet ({n} found)",
+      "nextScanAdds": "the next scan adds them",
+      "newFound": "new found: {n}",
+      "selected": "{n} of {total} selected",
+      "scanning": "Scanning folders and volumes",
+      "found": "found: {n}",
+      "nothingFound": "Nothing found to back up",
+      "nothingFoundHint": "Is Coolify installed (/data/coolify) and is Docker running?",
+      "newBadge": "NEW",
+      "question": "What should be backed up?",
+      "dbHint": "Database files are backed up while running. For consistent dumps, also enable Coolify's own database backups (they end up in /data/coolify/backups).",
+      "record": "Backup paths: {n} of {total} selected",
+      "reason": "paths changed",
+      "groupMissing": "Missing right now",
+      "missingSince": "missing since {since} – skipped by the backup",
+      "missingNow": "not found right now – skipped by the backup",
+      "missingWarn": "{n} path(s) missing for more than one backup, e.g. {path}",
+      "groupEarlier": "Selected earlier",
+      "earlierHint": "not found by the scan – stays in the backup"
+    },
+    "script": {
+      "title": "Generate backup.sh",
+      "short": "backup.sh",
+      "desc": "Generates the backup script: own pre-backup script and stopping chosen containers, restic backup of the selected paths with excludes, then retention (forget/prune), a weekly rotating integrity check, a status file and the e-mail report.",
+      "notGenerated": "not generated yet",
+      "foreign": "an existing backup.sh not created by korektup",
+      "outdated": "outdated – settings or paths changed",
+      "done": "{file} ({n} paths)",
+      "noPaths": "No backup paths selected",
+      "backedUp": "previous script backed up: {file}",
+      "syntaxError": "The generated script has a syntax error: {error}",
+      "andMore": "… and {n} more",
+      "summary": "{n} paths · {retention}",
+      "record": "backup.sh written ({n} paths)"
+    },
+    "cron": {
+      "title": "Set up cron jobs",
+      "short": "Cron",
+      "desc": "Sets up the daily backup and the regular scan for new folders. You set the time and scan interval under \"Settings\". The log is rotated weekly.",
+      "differs": "cron file differs from the settings",
+      "done": "daily {time} · {scan}",
+      "onlyCrontab": "only found in a crontab – will be moved to /etc/cron.d",
+      "none": "no schedule yet",
+      "duplicate": "A crontab also contains backup.sh – remove that line (crontab -e), otherwise the backup runs twice.",
+      "notRunning": "The cron daemon does not seem to be running – no backups will run until it is started.",
+      "scheduled": "Backup daily at {time} {tz} · {scan}",
+      "record": "Cron: daily {time}, {scan}"
+    },
+    "test": {
+      "title": "Run test backup",
+      "short": "Test",
+      "desc": "Runs backup.sh once right now and shows the result. You see immediately whether everything works – including the e-mail report, if set up.",
+      "touches": "new snapshot in the repository",
+      "notTested": "not run yet",
+      "snapshots": "{n} snapshot(s) in the repository",
+      "noSnapshot": "no snapshot yet",
+      "confirm": "Run the backup now? The first run can take a while.",
+      "running": "Backup running",
+      "failed": "Backup failed (exit code {code})",
+      "record": "Test backup successful"
+    }
+  },
+  "mail": {
+    "title": "E-mail reports",
+    "server": "SMTP server",
+    "security": "Encryption",
+    "starttlsHint": "usually port 587",
+    "tlsHint": "usually port 465",
+    "port": "SMTP port",
+    "user": "SMTP user",
+    "userHint": "empty = no authentication",
+    "password": "SMTP password",
+    "passwordKeep": "empty = keep the stored password",
+    "passwordHint": "stored readable for root only",
+    "from": "Sender address",
+    "to": "Recipients",
+    "toHint": "several separated by commas",
+    "whenQuestion": "When should a report be sent?",
+    "formTitle": "Set up e-mail reports",
+    "when": "Send reports",
+    "submit": "Save and apply",
+    "summary": "SMTP {server}",
+    "reasonSetup": "e-mail reports configured",
+    "saved": "E-mail settings saved",
+    "rootOnly": "root only",
+    "recordSetup": "E-mail reports to {to} ({mode})",
+    "noCurl": "curl is not installed",
+    "sendingTest": "Sending test mail to {to}",
+    "test": {
+      "intro": "This is a test mail from korektup. If you can read it, the e-mail reports work.",
+      "server": "Server",
+      "repository": "Repository",
+      "schedule": "Schedule",
+      "daily": "daily at {time} ({tz})",
+      "retention": "Retention",
+      "reports": "Reports",
+      "outro": "You will receive the next report after the next backup."
+    },
+    "sendFailed": "Sending failed: {detail}",
+    "hintCredentials": "Check the SMTP user and password.",
+    "hintPort": "Port and encryption must match (587 = STARTTLS, 465 = TLS).",
+    "hintSender": "Some providers only allow their own address as sender.",
+    "devSent": "Test mail simulated",
+    "sent": "Test mail sent – check your inbox (and the spam folder).",
+    "notSetUp": "not set up",
+    "credentialsMissing": "SMTP credentials are missing",
+    "actions": {
+      "test": "Send test mail",
+      "testHint": "to {to}",
+      "mode": "Change when reports are sent",
+      "modeHint": "currently: {mode}",
+      "setup": "Change SMTP settings",
+      "noAuth": "no auth",
+      "remove": "Remove e-mail reports",
+      "removeHint": "deletes the SMTP credentials"
+    },
+    "reasonRemoved": "E-mail reports removed",
+    "removed": "E-mail reports removed",
+    "reasonMode": "report setting changed",
+    "recordMode": "E-mail reports: {mode}",
+    "sendTestNow": "Send a test mail now?",
+    "modes": {
+      "always": "After every backup",
+      "alwaysHint": "you see every day that the backup ran",
+      "problems": "Only on warnings and errors",
+      "problemsHint": "quiet as long as everything works",
+      "off": "Paused",
+      "offHint": "keep the settings, send nothing"
+    },
+    "intro": "E-mail reports are optional. After every backup (or only on problems) you get the result, duration, data size, free space and newly added folders. Changes here are applied immediately.",
+    "confirmRemove": "Remove the e-mail reports and the stored SMTP credentials?"
+  },
+  "dashboard": {
+    "actions": {
+      "setup": "Continue setup",
+      "all": "Fix all",
+      "settings": "Settings",
+      "quit": "Quit",
+      "backup": "Start backup",
+      "devExample": "Skip tutorial",
+      "restore": "Restore"
+    },
+    "detail": {
+      "status": "Status",
+      "changes": "Changes",
+      "locked": "first complete the required steps",
+      "fix": "fix"
+    },
+    "all": {
+      "desc": "Fixes everything listed below, in order. Stops at the first error."
+    },
+    "settings": {
+      "backup": "Backup",
+      "daily": "daily at {time} ({tz})",
+      "keep": "Keep",
+      "keepValue": "{d} daily · {w} weekly · {m} monthly · {y} yearly",
+      "scan": "Scan",
+      "exclude": "Exclude",
+      "check": "Check",
+      "mail": "E-mail"
+    },
+    "quit": {
+      "desc": "Leaves korektup and shows a summary. Backups keep running on schedule."
+    },
+    "keys": {
+      "long": "↑↓ choose · enter open · b start backup · s settings · r recheck · ? help · esc quit",
+      "medium": "↑↓ · enter · b back up · s settings · r recheck · ? help · esc quit",
+      "short": "↑↓ · enter · b backup · s settings · ? · esc quit"
+    },
+    "wait": "checking … please wait",
+    "status": "Status",
+    "healthy": "Everything is set up and working.",
+    "attention": {
+      "one": "{count} thing needs attention",
+      "other": "{count} things need attention"
+    },
+    "backup": {
+      "desc": "Runs a backup right now – the same one that runs every night – and shows its output. Takes a while the first time, afterwards only changes are uploaded.",
+      "watch": "enter shows the progress in full – the backup keeps running when you leave.",
+      "running": "running{percent}"
+    },
+    "incomplete": "Setup not finished",
+    "later": "then: {steps}",
+    "setup": {
+      "desc": "Goes through the questions with your earlier answers prefilled – just confirm what is already right. After a review, all remaining steps run on their own. Nothing is changed before you start it.",
+      "progress": "Progress",
+      "count": "{done} of {total} done",
+      "next": "next: {step}",
+      "nextMark": "next",
+      "enter": "continue",
+      "oneByOne": "Or one step at a time:"
+    },
+    "devExample": {
+      "desc": "DEV only: skips all questions and runs every setup step right away with example data (Storage Box u123456-sub1, password dev-password, all paths found, current settings). Afterwards the menu looks like a finished setup – go up to \"Start backup\" to try the backup and its progress. Nothing is written."
+    },
+    "restore": {
+      "desc": "Get files back from a backup: choose a snapshot, everything or a single folder/file, and restore it into a new folder – or back to its original place. The restored files are verified."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": {
+      "schedule": "Schedule",
+      "retention": "Retention",
+      "content": "Content",
+      "general": "General",
+      "mail": "E-mail reports",
+      "updates": "Updates"
+    },
+    "fields": {
+      "time": "Backup time",
+      "scan": "Scan for new folders",
+      "newFolders": "New folders",
+      "excludes": "Exclude",
+      "check": "Integrity check (weekly)",
+      "language": "Language",
+      "mail": "Reports",
+      "autoUpdate": "Automatic updates",
+      "wizard": "Setup wizard",
+      "resticUpdate": "Update restic",
+      "monitor": "Heartbeat URL",
+      "uninstall": "Uninstall",
+      "version": "Version",
+      "recovery": "Recovery info",
+      "extraPaths": "Own folders",
+      "stopContainers": "Stop during backup",
+      "hooks": "Own scripts"
+    },
+    "keep": {
+      "keepDaily": "Daily snapshots",
+      "keepWeekly": "Weekly snapshots",
+      "keepMonthly": "Monthly snapshots",
+      "keepYearly": "Yearly snapshots",
+      "value": "keep {n}"
+    },
+    "newFolders": {
+      "auto": "add automatically",
+      "report": "only report"
+    },
+    "check": {
+      "on": "{percent} % per week – all data in turn"
+    },
+    "actions": {
+      "save": "Save",
+      "reset": "Load defaults",
+      "discard": "Discard"
+    },
+    "plan": {
+      "backupOnly": "backup daily at {time}",
+      "hourly": "scan hourly · backup daily at {time}",
+      "daily": "{scan} scan · {time} backup"
+    },
+    "reach": {
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "weeks": {
+        "one": "{count} week",
+        "other": "{count} weeks"
+      },
+      "months": {
+        "one": "{count} month",
+        "other": "{count} months"
+      },
+      "years": {
+        "one": "{count} year",
+        "other": "{count} years"
+      }
+    },
+    "preview": {
+      "schedule": "Schedule",
+      "retention": "Retention",
+      "retentionValue": "at most {total} snapshots · reaches back up to {reach}",
+      "retentionInvalid": "at least one rule must be greater than 0",
+      "newFolders": "New folders",
+      "notSearched": "are not searched for",
+      "added": "are added automatically",
+      "reported": "are only reported",
+      "unsaved": "unsaved changes",
+      "noChanges": "no changes",
+      "updates": "Updates",
+      "updatesManual": "manual (korektup upgrade)",
+      "updatesAuto": "daily at {time} from GitHub · {scope}"
+    },
+    "input": {
+      "time": "Backup time (HH:MM)",
+      "timeHint": "server time zone: {tz}",
+      "excludes": "Exclude patterns",
+      "excludesHint": "restic patterns, e.g. *.log, node_modules, /data/coolify/proxy/logs",
+      "excludesAdd": "add pattern",
+      "monitor": "Heartbeat URL (called after every successful backup)",
+      "monitorHint": "e.g. healthchecks.io or an Uptime Kuma push URL – it alerts you when a ping is missing. Empty = keep, \"-\" = off",
+      "extra": "Own folders (backed up in addition to the selection)",
+      "extraAdd": "add a folder",
+      "extraHint": "absolute path, e.g. /srv/data or /etc/nginx",
+      "extraInvalid": "Please enter an absolute folder (not /, /proc, /sys, /dev, /run, /tmp)",
+      "extraMissing": "This folder does not exist"
+    },
+    "confirmDiscard": "Discard the changes?",
+    "saved": "Saved: {summary}",
+    "record": "Settings: {summary}",
+    "reason": "settings changed",
+    "appliedLater": "The settings take effect once backup.sh and cron are set up.",
+    "excludes": {
+      "count": {
+        "one": "{count} pattern",
+        "other": "{count} patterns"
+      }
+    },
+    "wizard": {
+      "value": "run again (korektup setup)",
+      "confirmDiscard": "Discard the unsaved changes and start the setup wizard?"
+    },
+    "resticUpdate": {
+      "on": "automatically (nightly)"
+    },
+    "uninstall": {
+      "value": "remove korektup from this server"
+    },
+    "version": {
+      "value": "· install another version"
+    },
+    "recovery": {
+      "value": "everything you need if this server is lost"
+    },
+    "extra": {
+      "count": {
+        "one": "{count} folder",
+        "other": "{count} folders"
+      },
+      "none": "none"
+    },
+    "stop": {
+      "count": {
+        "one": "{count} container",
+        "other": "{count} containers"
+      },
+      "off": "none – everything is backed up while running",
+      "loading": "Loading the containers",
+      "notFound": "not found right now",
+      "missingGroup": "Chosen earlier",
+      "none": "No containers found.",
+      "hint": "Chosen containers are stopped while restic reads the data and started again right after (databases: consistent files instead of a copy taken while writing). The app is offline for that time.",
+      "question": "Which containers stop during the backup?"
+    },
+    "hooks": {
+      "unsafe": "not run: {names} (permissions)",
+      "templatePre": "runs before the backup; exit code ≠ 0 cancels the backup",
+      "templatePost": "runs after the backup, also after a failed one",
+      "state": {
+        "none": "not present",
+        "active": "active",
+        "unsafe": "NOT run – must be owned by root, executable, not writable by others"
+      },
+      "pre": "pre-backup runs before the backup (e.g. a database dump into a backed-up folder). Exit code ≠ 0 cancels the backup and reports it.",
+      "post": "post-backup runs afterwards – always, also after a failure. Its failure only counts as a warning.",
+      "rules": "Only run as root:root, chmod 700 (nobody else may write it); at most 1 hour; output goes to the backup log and report.",
+      "env": "Environment: KOREKTUP_HOOK, KOREKTUP_STATUS (ok/warn/fail), KOREKTUP_SNAPSHOT",
+      "create": "Create {names} as empty templates?",
+      "created": "Created {file} – edit it with your own commands"
+    }
+  },
+  "help": {
+    "title": "Help",
+    "keys": "Keys",
+    "key": {
+      "select": "choose",
+      "enter": "open / run",
+      "all": "fix everything that needs attention",
+      "settings": "settings",
+      "refresh": "check everything again",
+      "esc": "back / cancel · in the menu: quit",
+      "quit": "quit immediately",
+      "backup": "back up now"
+    },
+    "symbols": "Symbols",
+    "goodToKnow": "Good to know",
+    "tips": {
+      "idempotent": "Every step first checks whether it is already done – nothing is set up twice.",
+      "dev": "Started with DEV=1, nothing is changed: commands and files are only shown (⚑ DEV).",
+      "files": "Files live in {dir} (root only). Log: {log}",
+      "restore": "Restore: menu → Restore (or by hand: source {env} && restic restore latest --target /tmp/restore)"
+    }
+  },
+  "summary": {
+    "title": "korektup",
+    "titleDev": "korektup (DEV – simulation)",
+    "session": "Changed in this session",
+    "sessionDev": "Would have been changed (DEV)",
+    "nothingChanged": "Nothing was changed in this session.",
+    "commands": "Useful commands",
+    "cmd": {
+      "setup": "Run setup again",
+      "status": "Show status",
+      "upgrade": "Update korektup",
+      "backup": "Back up now",
+      "snapshots": "List snapshots",
+      "restore": "Restore",
+      "log": "Follow the log",
+      "menu": "Open the menu"
+    }
+  },
+  "setup": {
+    "start": "Start",
+    "updating": "Updating the installation.",
+    "toMenuAnyway": "to the menu anyway",
+    "locked": "\"{step}\" is locked: {note}",
+    "lockedHint": "Complete the required steps first (marked with ○ in the list).",
+    "alreadyDone": "\"{step}\" is already done{note}. Run it again?",
+    "leftover": {
+      "title": "Stopped containers",
+      "found": "An interrupted backup or restore left {n} container(s) stopped:",
+      "confirm": "Start them again now?",
+      "starting": "Starting the containers",
+      "failed": "Could not be started: {names} – check with: docker ps -a"
+    }
+  },
+  "wizard": {
+    "title": "Setup",
+    "progress": "Setup {n}/{total} · {section}",
+    "rerun": "Running the setup again – your current answers are prefilled. Nothing is changed until you start it at the end.",
+    "sections": {
+      "box": "Storage Box",
+      "password": "Encryption",
+      "paths": "What to back up",
+      "schedule": "Schedule",
+      "test": "Test backup",
+      "review": "Review",
+      "run": "Setting up"
+    },
+    "box": {
+      "passwordIntro": "korektup logs in to the Storage Box with its own SSH key. To install that key, the Storage Box password is needed once.",
+      "password": "Storage Box password",
+      "passwordHint": "used once for the key upload, never stored · empty = type it in during the setup",
+      "keyWorks": "Key login to this Storage Box already works – no password needed."
+    },
+    "password": {
+      "question": "A repository password is already stored.",
+      "keep": "Keep it",
+      "keepHint": "recommended – existing backups stay readable"
+    },
+    "schedule": {
+      "question": "Schedule and retention",
+      "recommended": "Use the recommended settings",
+      "keep": "Keep the current settings",
+      "customize": "Customize …",
+      "customizeHint": "time, retention, scan, excludes",
+      "apply": "Done"
+    },
+    "test": {
+      "question": "Run a first backup right after the setup?"
+    },
+    "review": {
+      "intro": "Please check – nothing has been changed yet.",
+      "keyUpload": "Key upload",
+      "keyWithPassword": "with the password you entered",
+      "keyWorks": "not needed – already works",
+      "keyAsk": "asks for the password during the setup",
+      "pwKeep": "keep the stored password",
+      "pwGenerate": "generate a new one (shown at the end)",
+      "pwOwn": "your own",
+      "pathsValue": "{n} of {total} selected",
+      "testYes": "right after the setup",
+      "testNo": "no",
+      "question": "Ready?",
+      "start": "Start the setup",
+      "startHint": "runs everything without further questions",
+      "change": "Change: {section}",
+      "cancel": "Cancel",
+      "cancelHint": "nothing is changed"
+    },
+    "cancelQuestion": "Really cancel the setup? Nothing has been changed yet – you continue in the menu.",
+    "run": {
+      "failed": "\"{step}\" did not work. What now?",
+      "retry": "Try again",
+      "stop": "Stop here",
+      "stopHint": "continue later with korektup setup, or fix single steps in the menu",
+      "stopped": "The setup was stopped. Continue any time with: korektup setup"
+    },
+    "done": {
+      "title": "All set!",
+      "text": "Backups run every night at {time} ({tz}).",
+      "mail": "Want e-mail reports? They are optional: korektup → Settings → E-mail reports.",
+      "excludes": "Tip: folders you do not need in the backup (caches, logs, build output) can be excluded any time: korektup → Settings → Exclude.",
+      "recovery": "Keep the recovery info outside this server – it is what you need if the server is lost: Settings → Recovery info."
+    },
+    "next": {
+      "question": "What next?",
+      "exit": "Finish",
+      "exitHint": "korektup opens the menu next time, korektup setup runs this again",
+      "menu": "Open the menu",
+      "menuHint": "status, back up now, settings, e-mail reports"
+    }
+  },
+  "status": {
+    "overdue": "Last backup {when} – overdue!",
+    "lastOk": "Last backup {when}",
+    "lastWarn": "Last backup {when} with warnings",
+    "lastFail": "Last backup {when} failed",
+    "lastSnapshot": "Last snapshot {when}",
+    "never": "No backup yet",
+    "snapshots": {
+      "one": "{count} snapshot",
+      "other": "{count} snapshots"
+    },
+    "next": "next {when}",
+    "noSchedule": "no schedule",
+    "reports": "reports to {to}",
+    "reportsProblems": "reports to {to} on problems",
+    "settings": "Settings: {summary}",
+    "updateAvailable": "Update available: v{current} → v{latest} (korektup upgrade)",
+    "paths": {
+      "one": "{count} folder",
+      "other": "{count} folders"
+    },
+    "noMail": "no e-mail reports configured",
+    "autoUpdate": "Automatic updates: {scope}, daily at {time}",
+    "autoUpdateOff": "Automatic updates: off (korektup upgrade by hand)",
+    "updateAvailableAuto": "Update available: v{current} → v{latest} (installed automatically tonight)",
+    "noBackupYet": "No backup has run yet – and no schedule is set up (korektup setup)",
+    "noBackupYetNext": "No backup has run yet – the first one runs {when} (or now: korektup → Start backup)",
+    "notCheckedLabel": "not checked",
+    "notCheckedNote": "korektup --status --full checks it",
+    "fullHint": "Quick check without network. Storage Box and repository: korektup --status --full",
+    "neverOverdue": "No backup yet although scheduled since {since} – check the log: /var/log/korektup.log",
+    "space": "Storage Box: {used} of {size} used · {avail} free ({percent} %)"
+  },
+  "rescan": {
+    "notSetUp": "no backup paths configured yet – nothing to do",
+    "setupOpen": "setup is open (PID {pid}) – skipping scan",
+    "empty": "Scan returned nothing – no change.",
+    "removed": "{path}: its container/volume was deleted – removed from the backup",
+    "added": "{path} added ({label})",
+    "addedNote": "new in the backup: {path}",
+    "skipped": "{path} is new but not added (setting: only report)",
+    "unchanged": "no change ({n} paths)",
+    "wouldBeEmpty": "No path would be left – configuration stays unchanged.",
+    "scriptUpdated": "backup.sh updated ({n} paths)",
+    "waitingForUpdate": "an update is running – waiting for it",
+    "missingKept": "{path} is missing right now – stays in the backup (warning if still missing at the next backup)"
+  },
+  "upgrade": {
+    "linuxOnly": "Upgrade only works on Linux",
+    "setupOpen": "The setup is open (PID {pid})",
+    "setupOpenHint": "Close it first, then run the upgrade again.",
+    "unsupportedArch": "No release for this architecture: {arch}",
+    "checking": "korektup v{current} – looking for updates on github.com/{repo} …",
+    "noLatest": "Could not determine the latest version",
+    "upToDateNewer": "v{current} is newer than the latest release (v{latest}) – nothing to do",
+    "upToDate": "v{current} is up to date",
+    "updating": "Updating v{current} → {latest}",
+    "reinstalling": "Reinstalling v{current} ({latest})",
+    "devPlan": "verify → replace {file}",
+    "notInstalled": "{file} not found",
+    "notInstalledHint": "Run korektup once first – it installs itself.",
+    "nothingChanged": "Nothing was changed.",
+    "downloaded": "{file} downloaded ({size}), checksum ok",
+    "probeFailed": "The new binary does not run correctly (\"{got}\" instead of {latest}) – nothing was changed",
+    "replaced": "{file} replaced",
+    "postFailed": "Updating backup.sh/cron failed (exit code {code})",
+    "postFailedHint": "Open korektup – the dashboard shows what is outdated.",
+    "done": "korektup v{latest} is ready",
+    "post": {
+      "script": "backup.sh updated to the new version",
+      "cron": "Cron jobs updated to the new version",
+      "unchanged": "backup.sh and cron are already up to date",
+      "ssh": "SSH settings for the Storage Box updated"
+    },
+    "auto": {
+      "off": "automatic updates are switched off – nothing to do",
+      "setupOpen": "the setup is open (PID {pid}) – skipped, next try tomorrow",
+      "majorSkipped": "v{latest} is a new major version – not installed automatically (v{current} stays). Update by hand: korektup upgrade",
+      "failedNote": "Automatic update to v{latest} failed: {error}",
+      "doneNote": "korektup updated automatically: v{current} → v{latest}",
+      "waitingForBackup": "a backup is running – waiting for it, the update follows right after",
+      "backupTooLong": "the running backup took longer than 12 h – no update today, next try tomorrow"
+    },
+    "rolledBack": "The previous version v{current} was restored – everything stays as it was.",
+    "restic": {
+      "updated": "restic updated: v{from} → v{to}",
+      "upToDate": "restic is up to date",
+      "failed": "restic update failed: {error}",
+      "failedNote": "Automatic restic update failed: {error}"
+    },
+    "waitTimeout": "The running backup did not finish in time – nothing was changed.",
+    "waitingForBackup": "A backup is running – the update starts as soon as it has finished (Ctrl+C cancels, nothing is changed then) …"
+  },
+  "cli": {
+    "needsTerminal": "korektup needs an interactive terminal",
+    "needsTerminalHint": "For cron use: korektup --rescan / --status",
+    "terminalTooSmall": "The terminal is too small (at least 60×16)",
+    "linuxOnly": "korektup runs on Linux only",
+    "linuxOnlyHint": "Try it locally without changes: DEV=1 korektup",
+    "sourceNeedsDev": "From source, korektup only runs in simulation mode",
+    "sourceNeedsDevHint": "Use the release executable on servers – or bun run dev to try it out. Build your own with: bun run build",
+    "needsRoot": "Please run as root",
+    "setupRunning": "The setup is already running (PID {pid})",
+    "setupRunningHint": "Close the other session first.",
+    "mustBeRoot": "must run as root",
+    "unknownOption": "Unknown option: {option}",
+    "unexpectedError": "Unexpected error:",
+    "usage": {
+      "setup": "run the setup wizard again (current answers prefilled)",
+      "rescan": "for cron: add new folders/volumes to the backup",
+      "status": "status as text (exit code 1 if the last backup failed or is overdue)",
+      "upgrade": "update to the latest release from github.com/{repo}",
+      "force": "--force reinstalls even if already up to date",
+      "version": "print the version",
+      "dev": "simulation – nothing is changed",
+      "lang": "language of the interface (en, de)",
+      "menu": "first start: setup wizard · afterwards: menu (as root)",
+      "auto": "--auto for cron: only if automatic updates are on (Settings)",
+      "uninstall": "remove korektup from this server (the backups stay on the Storage Box)",
+      "statusFull": "--status --full: also check the Storage Box login and the repository (slower)"
+    }
+  },
+  "progress": {
+    "running": "Backup running",
+    "since": "for {duration}",
+    "phase": {
+      "paths": "Checking paths",
+      "backup": "Backing up",
+      "retention": "Applying retention (forget/prune)",
+      "check": "Integrity check",
+      "finish": "Finishing (report)",
+      "update": "Waiting for an update to finish",
+      "restore": "Waiting for a restore to finish",
+      "prepare": "Preparing (own script, containers)"
+    },
+    "eta": "about {eta} left",
+    "counting": "collecting files …",
+    "amount": "{bytes} of {total} · {files} of {totalFiles} files",
+    "amountNoTotal": "{files} files · {bytes}",
+    "errors": {
+      "one": "{count} file could not be read",
+      "other": "{count} files could not be read"
+    },
+    "attach": "A backup is already running – here is its progress.",
+    "hints": "esc back to the menu – the backup keeps running",
+    "finished": "The backup has finished.",
+    "keepsRunning": "The backup keeps running in the background – the menu shows its progress."
+  },
+  "uninstall": {
+    "title": "Uninstall",
+    "intro": "This removes everything korektup set up on this server:",
+    "sshBlock": "the \"Host {alias}\" entry in {file}",
+    "hostKey": "the host key of {host} in known_hosts",
+    "backupsStay": "Your backups on the Storage Box stay where they are.",
+    "backupRunning": "A backup is running right now – wait until it has finished, then uninstall.",
+    "passwordWarning": "Without the repository password nobody can ever restore these backups again. Save it now (password manager) – after this it only exists where you saved it.",
+    "passwordSaved": "I have saved the repository password – continue?",
+    "removeRemoteKey": "Also remove korektup's SSH key from the Storage Box ({host})?",
+    "removeRestic": "Also remove restic ({bin})?",
+    "confirmWord": "uninstall",
+    "typeToConfirm": "Type \"{word}\" to remove korektup",
+    "typeExactly": "Please type exactly: {word}",
+    "scheduleRemoved": "Schedule removed – no further backups start",
+    "removingRemoteKey": "Removing the key from {host}",
+    "remoteKeyRemoved": "Key removed from the Storage Box",
+    "remoteKeyAbsent": "The key was no longer on the Storage Box",
+    "remoteKeyFailed": "The key could not be removed from the Storage Box ({error}) – remove it in the Hetzner Console if needed.",
+    "sshConfig": "\"Host {alias}\" removed from {file}",
+    "knownHosts": "Host key of {host} removed from known_hosts",
+    "filesRemoved": "korektup's files, keys, password, cache and log removed",
+    "record": "korektup uninstalled",
+    "done": "korektup has been removed.",
+    "doneHint": "The backups stay on {host}. To restore them elsewhere you need the repository password and access to the Storage Box – see the README (Restore).",
+    "exit": "exit",
+    "cancelled": "Cancelled – nothing was removed."
+  },
+  "restore": {
+    "title": "Restore",
+    "noRestic": "restic is not installed",
+    "loading": "Loading the snapshots",
+    "found": "{n} snapshots in the repository",
+    "none": "The repository has no snapshots yet – run a backup first.",
+    "snapshotsFailed": "The snapshots could not be loaded: {error}",
+    "lsFailed": "The folder could not be read: {error}",
+    "whichSnapshot": "Which backup?",
+    "newest": "newest",
+    "nPaths": "{n} paths",
+    "what": "What do you want to restore?",
+    "whole": "everything in this backup",
+    "wholeHint": "all {n} paths",
+    "part": "a folder or file",
+    "partHint": "browse the backup",
+    "reading": "Reading {dir}",
+    "topLevel": "Backed-up paths",
+    "thisFolder": "✔ restore this folder",
+    "up": "one level up",
+    "emptyFolder": "(empty folder)",
+    "thisFile": "Restore {file}?",
+    "where": "Where to?",
+    "toFolder": "Into a new folder",
+    "toFolderHint": "recommended – nothing is overwritten, you copy back what you need",
+    "inPlace": "Back to the original place",
+    "inPlaceHint": "overwrites the current files – files added since stay",
+    "inPlaceWarning": "This overwrites the current files of: {what}",
+    "inPlaceConfirm": "Really overwrite the current files?",
+    "targetDir": "Target folder",
+    "targetHint": "the files keep their full path below it",
+    "targetInvalid": "Please enter an absolute folder (not /)",
+    "targetNotEmpty": "The folder is not empty – choose a new one",
+    "summary": {
+      "snapshot": "Backup:",
+      "what": "What:  ",
+      "where": "Where: "
+    },
+    "start": "Start the restore?",
+    "running": "Restoring",
+    "failed": "The restore failed (exit code {code})",
+    "done": "Restored to {target} and verified",
+    "doneInPlace": "Restored to the original place and verified",
+    "doneHint": "Have a look: ls -la {dir} – copy back what you need (e.g. rsync -a), then delete the folder.",
+    "record": "Restored {what} from snapshot {snapshot} → {target}",
+    "cancelled": "Cancelled – nothing was restored.",
+    "exact": "Back to the original place, exactly",
+    "exactHint": "like at backup time: also deletes files added since",
+    "exactTooOld": "\"exactly\" (also deleting newer files) needs restic 0.17 or newer",
+    "space": {
+      "measuring": "Measuring the size of the restore",
+      "unknown": "The free space could not be checked.",
+      "ok": "Space: {need} needed, {free} free",
+      "tooSmall": "Not enough space: {need} needed, only {free} free – choose a folder on another disk or free up space.",
+      "continueAnyway": "Start anyway (the disk may fill up)?",
+      "tight": "Space could get tight: {need} to restore, {free} free (existing files are replaced, so it may still fit)."
+    },
+    "exactDryRun": "Checking what would be deleted (dry run)",
+    "exactOutside": "restic would delete {n} file(s) outside the chosen folders – aborted, nothing was changed.",
+    "exactNothing": "Nothing would be deleted.",
+    "exactDeletes": "{n} file(s) added since the backup would be deleted:",
+    "andMore": "… and {n} more",
+    "exactConfirm": "Delete these {n} file(s) as part of the restore?",
+    "containers": {
+      "checking": "Checking which containers use this data",
+      "unknown": "The containers could not be listed – stop the affected apps in Coolify yourself.",
+      "none": "No running container uses this data.",
+      "willStop": "These {n} container(s) use the data – they are stopped for the restore and started again afterwards:",
+      "confirm": "Stop them for the restore?",
+      "stopping": "Stopping {n} container(s)",
+      "starting": "Starting {n} container(s) again",
+      "started": "{n} container(s) running again",
+      "startFailed": "Could not be started again: {names} – start them by hand:"
+    },
+    "waitingForBackup": "A backup is running – the restore starts as soon as it has finished …",
+    "backupTooLong": "The running backup did not finish within 6 hours – nothing was restored."
+  },
+  "version": {
+    "loading": "Loading the published versions …",
+    "noList": "The versions could not be loaded from GitHub – check the internet connection.",
+    "installed": "installed",
+    "newer": "newer",
+    "older": "older",
+    "question": "Which version should be installed? (now: v{current})",
+    "same": "v{v} is already installed.",
+    "downgradeWarning": "Going back to v{v}: it generates backup.sh and the schedule the way it did then. Settings it does not know yet may be reset. Your backups are not touched.",
+    "confirmDowngrade": "Really install the older v{v}?",
+    "confirmUpgrade": "Install v{v}?",
+    "installing": "Installing v{v} (signature checked)",
+    "waitingForBackup": "a backup is running – waiting until it has finished …",
+    "devDone": "v{v} would now be installed and korektup restarted",
+    "done": "korektup v{v} is installed",
+    "restart": "korektup now ends – start it again with: korektup",
+    "exit": "Exit korektup"
+  },
+  "recovery": {
+    "title": "Recovery info",
+    "sheetTitle": "korektup recovery info · {server} · {date}",
+    "box": "Storage Box",
+    "boxValue": "{user}@{host}, SSH port {port}",
+    "repo": "Repository",
+    "password": "Password",
+    "name": "Backups of",
+    "boxPassword": "You also need the Storage Box password (Hetzner Console) – a new server uses it once to upload its key.",
+    "stepsTitle": "If this server is lost:",
+    "step1": "On the new server (as root):",
+    "step2": "In the wizard: the same Storage Box, then \"Enter my own password\" with the password above. korektup finds the backups and offers to continue them.",
+    "step3": "korektup → Restore",
+    "manualTitle": "Without korektup (any machine with restic, asks for the password):",
+    "keepElsewhere": "Keep this outside this server (password manager, printed) – c copies everything.",
+    "summary": "Recovery info shown",
+    "notSetUp": "Not set up yet – the recovery info exists once the Storage Box and the password are set."
+  },
+  "guard": {
+    "conflict": "Another server made a backup under the name {host} on {when} – the cleanup (forget/prune) is skipped so neither server's backups are deleted. If that server is gone for good, this resolves itself after 7 days; otherwise give one of them its own name (korektup → Settings → Run the setup again)."
+  }
+}
