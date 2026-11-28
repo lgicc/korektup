@@ -343,33 +343,48 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(empty.read("images.tsv")).toBe("korektup-images\t1\n");
   });
 
-  test("self-built images: saved by tag, not again when unchanged, stale ones removed, off = folder gone", () => {
-    const sb = make({ mailMode: "off", settings: { saveImages: true } });
+  test("self-built images: streamed into one snapshot each, nothing on disk, not again once backed up", () => {
+    const hex = "a".repeat(64);
+    const sb = make({ mailMode: "always", settings: { saveImages: true } });
     const env = { FAKE_IDS: "abc123", FAKE_LOCAL: "1" };
-    const tar = path.join(sb.dir, "images", "a".repeat(64) + ".tar");
+    mkdirSync(path.join(sb.dir, "images"));
+    writeFileSync(path.join(sb.dir, "images", hex + ".tar"), "tar of an older version");
     expect(sb.run(env).code).toBe(0);
-    expect(sb.read(`images/${"a".repeat(64)}.tar`)).toContain(`save -o ${tar}.tmp app:abc`);
-    expect(sb.calls().find((c) => c.startsWith("restic backup"))).toContain(path.join(sb.dir, "images"));
+    const calls = sb.calls();
+    const img = calls.findIndex((c) => c.includes("--stdin-from-command"));
+    expect(calls[img]).toMatch(new RegExp(`^restic backup --stdin-from-command --stdin-filename ${hex}\\.tar --tag korektup-image --host test-host --tag m-[0-9a-f]+ -- timeout 3600 docker save app:abc$`));
+    expect(sb.read("image-stream")).toBe("image save app:abc\n");
+    const main = calls.findIndex((c) => c.startsWith("restic backup ") && c.includes(path.join(sb.dir, "data")));
+    expect(img).toBeGreaterThan(main);
+    expect(existsSync(path.join(sb.dir, "images"))).toBe(false);
+    expect(calls.findIndex((c) => c === "korektup --forget-images")).toBeLessThan(calls.findIndex((c) => c === "restic prune"));
+    expect(mailBody(sb)).toContain("Files:          12 new");
+    expect(mailBody(sb).match(/^ *Files:/gm)).toHaveLength(1);
 
-    mkdirSync(path.join(sb.dir, "images"), { recursive: true });
-    writeFileSync(path.join(sb.dir, "images", "b".repeat(64) + ".tar"), "old");
     rmSync(path.join(sb.dir, "calls"));
-    expect(sb.run(env).code).toBe(0);
-    expect(sb.calls().some((c) => c.startsWith("docker save"))).toBe(false);
-    expect(existsSync(path.join(sb.dir, "images", "b".repeat(64) + ".tar"))).toBe(false);
-    expect(existsSync(tar)).toBe(true);
+    expect(sb.run({ ...env, FAKE_IMAGE_SNAPS: `{"id":"${"e".repeat(64)}","paths":["/${hex}.tar"],"tags":["korektup-image"]}` }).code).toBe(0);
+    expect(sb.calls().some((c) => c.includes("--stdin-from-command") || c.startsWith("docker save"))).toBe(false);
+  });
 
-    const full = make({ mailMode: "off", settings: { saveImages: true } });
-    const r = full.run({ ...env, FAKE_SIZE: String(1e18) });
-    expect(r.code).toBe(0);
-    expect(r.out).toContain("Image app:abc not saved: not enough free disk space");
-    expect(parseState(full.read("state"))!.status).toBe("warn");
+  test("self-built images: a failed save, an old restic or an unreadable list only warn", () => {
+    const env = { FAKE_IDS: "abc123", FAKE_LOCAL: "1" };
+    for (const [extra, text] of [
+      [{ FAKE_SAVE_RC: "1" }, "Image app:abc could not be saved"],
+      [{ FAKE_NO_STDIN_CMD: "1" }, "restic is older than 0.17"],
+      [{ FAKE_SNAPSHOTS_RC: "1" }, "image backups in the repository could not be listed"],
+    ] as const) {
+      const sb = make({ mailMode: "off", settings: { saveImages: true } });
+      const r = sb.run({ ...env, ...extra });
+      expect(r.code).toBe(0);
+      expect(r.out).toContain(text);
+      expect(parseState(sb.read("state"))!.status).toBe("warn");
+    }
+  });
 
+  test("self-built images: off = none saved", () => {
     const off = make({ mailMode: "off" });
-    mkdirSync(path.join(off.dir, "images"));
-    expect(off.run(env).code).toBe(0);
-    expect(existsSync(path.join(off.dir, "images"))).toBe(false);
-    expect(off.calls().find((c) => c.startsWith("restic backup"))!.split(" ")).not.toContain(path.join(off.dir, "images"));
+    expect(off.run({ FAKE_IDS: "abc123", FAKE_LOCAL: "1" }).code).toBe(0);
+    expect(off.calls().some((c) => c.includes("--stdin-from-command") || c.startsWith("docker save"))).toBe(false);
   });
 
   test("containers are started again also when restic fails", () => {

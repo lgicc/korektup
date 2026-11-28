@@ -1,5 +1,5 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
-import { DEV, P, TAG, UA } from "../constants.ts";
+import { DEV, IMAGE_TAG, P, TAG, UA } from "../constants.ts";
 import { cfg, repoUrl, resticEnv, resticPath } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
 import { RESTIC_GPG_FPR, RESTIC_GPG_KEY } from "../keys.ts";
@@ -48,7 +48,8 @@ export async function repoCheck(passFile: string = P.passFile): Promise<RepoStat
   const r = await run(bin, ["snapshots", "--json", "--no-lock", ...(DEV ? ["--no-cache"] : [])], { env: { ...resticEnv(), RESTIC_PASSWORD_FILE: passFile }, timeout: 60000 });
   if (r.code === 0) {
     try {
-      const arr = JSON.parse(r.out) as { time?: string; short_id?: string; hostname?: string; tags?: string[] }[];
+      const all = JSON.parse(r.out) as { time?: string; short_id?: string; hostname?: string; tags?: string[] }[];
+      const arr = all.filter((s) => !s.tags?.includes(IMAGE_TAG));
       const last = arr[arr.length - 1];
       const time = last?.time ? Date.parse(last.time) : NaN;
       repo.info = { count: arr.length, lastTime: Number.isFinite(time) ? Math.floor(time / 1000) : undefined, lastId: last?.short_id, hosts: snapshotHosts(arr) };

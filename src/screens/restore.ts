@@ -5,7 +5,7 @@
  * lock is held, so no backup reads half-restored data.
  */
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { DEV, HOST_SAFE, HOSTNAME, P } from "../constants.ts";
+import { DEV, HOST_SAFE, HOSTNAME, IMAGE_TAG, P } from "../constants.ts";
 import { cfg, resticEnv, resticPath, S } from "../config/store.ts";
 import { excludePatterns } from "../generators/backup-script.ts";
 import { t } from "../i18n/index.ts";
@@ -17,7 +17,7 @@ import { cmpVer } from "../lib/version.ts";
 import { isSafePath } from "../config/schema.ts";
 import { sendMail } from "../services/mail.ts";
 import { resticVersion } from "../services/restic.ts";
-import { changedSince, parseImages, pinRef, relevantImages, tarOf, type ImageRecord } from "../services/images.ts";
+import { changedSince, parseImages, parseImageSnaps, pinRef, relevantImages, tarOf, type ImageRecord } from "../services/images.ts";
 import { appTarget, DropInError, localDropIn, PIN_STEP, pinInCoolify, pinTarget, queueRollback, reportFailure, waitDeployment, waitPinned, type PinTarget } from "../services/coolify-dropin.ts";
 import { LISTED_DIRS, MOCK_PATHS, mockRestoreItems, restoreItems, teamDirs, type RestoreItem } from "../services/restore-tree.ts";
 import { containersUsing, dedupeNested, dockerContainers } from "../services/scan.ts";
@@ -42,6 +42,7 @@ export function parseSnapshots(json: string): Snapshot[] {
     const id = typeof x.id === "string" ? x.id : "";
     const time = Date.parse(String(x.time ?? ""));
     if (!/^[0-9a-f]{8,64}$/.test(id) || !Number.isFinite(time)) continue;
+    if (Array.isArray(x.tags) && x.tags.includes(IMAGE_TAG)) continue;
     const summary = (x.summary ?? {}) as Record<string, unknown>;
     const paths = Array.isArray(x.paths) ? (x.paths as unknown[]).filter(isSafePath) : [];
     res.push({
@@ -121,15 +122,21 @@ function bin(): string {
   return b;
 }
 
-async function loadSnapshots(): Promise<Snapshot[]> {
+/** image id hex → its newest image snapshot (any server: the id names the content) */
+type ImageSnaps = Map<string, string>;
+
+async function loadSnapshots(): Promise<{ snaps: Snapshot[]; imageSnaps: ImageSnaps }> {
   if (mock()) {
     const now = Math.floor(Date.now() / 1000);
     const paths = MOCK_PATHS;
-    return [0, 1, 2, 9].map((d, i) => ({ id: `4f2a9c1e${i}`.padEnd(64, "0"), short: `4f2a9c1${i}`, time: now - d * 86400 - 3600, host: "dev-host", paths, files: 48211 - i * 40, bytes: 6.2e9 - i * 1e7 }));
+    const snaps = [0, 1, 2, 9].map((d, i) => ({ id: `4f2a9c1e${i}`.padEnd(64, "0"), short: `4f2a9c1${i}`, time: now - d * 86400 - 3600, host: "dev-host", paths, files: 48211 - i * 40, bytes: 6.2e9 - i * 1e7 }));
+    return { snaps, imageSnaps: new Map() };
   }
   const r = await run(bin(), ["snapshots", "--json", "--no-lock"], { env: resticEnv(), timeout: 120000 });
   if (r.code !== 0) throw new StepError(t("restore.snapshotsFailed", { error: lastLines(r.err, 1) || String(r.code) }));
-  return parseSnapshots(r.out);
+  const imageSnaps: ImageSnaps = new Map();
+  for (const s of parseImageSnaps(r.out)) if (!imageSnaps.has(s.hex)) imageSnaps.set(s.hex, s.id);
+  return { snaps: parseSnapshots(r.out), imageSnaps };
 }
 
 async function listDir(snap: Snapshot, dir: string): Promise<Entry[]> {
@@ -161,14 +168,14 @@ async function chooseSnapshot(snaps: Snapshot[]): Promise<Snapshot> {
 
 interface Selection { roots: string[]; images: ImageRecord[]; labels: string[]; file: boolean }
 
-async function chooseWhat(snap: Snapshot, records: ImageRecord[]): Promise<Selection> {
+async function chooseWhat(snap: Snapshot, records: ImageRecord[], imageSnaps: ImageSnaps): Promise<Selection> {
   const how = await select<"list" | "browse" | "whole">(t("restore.what"), [
     { label: t("restore.fromList"), value: "list", hint: t("restore.fromListHint") },
     { label: t("restore.part"), value: "browse", hint: t("restore.partHint") },
     { label: t("restore.whole"), value: "whole", hint: t("restore.wholeHint", { n: snap.paths.length }) },
   ]);
   if (how === "whole") return { roots: snap.paths, images: [], labels: [t("restore.whole")], file: false };
-  const items = how === "list" ? await task(t("restore.tree.loading"), () => snapshotTree(snap, records), { transient: true }) : [];
+  const items = how === "list" ? await task(t("restore.tree.loading"), () => snapshotTree(snap, records, imageSnaps), { transient: true }) : [];
   if (!items.length) {
     const p = await browse(snap);
     return { roots: [p.path], images: [], labels: [p.path], file: p.type === "file" };
@@ -185,7 +192,7 @@ async function chooseWhat(snap: Snapshot, records: ImageRecord[]): Promise<Selec
   };
 }
 
-async function snapshotTree(snap: Snapshot, records: ImageRecord[]): Promise<RestoreItem[]> {
+async function snapshotTree(snap: Snapshot, records: ImageRecord[], imageSnaps: ImageSnaps): Promise<RestoreItem[]> {
   if (mock()) return mockRestoreItems();
   const dirs = new Map<string, string[]>();
   const ls = async (list: string[]) => {
@@ -198,6 +205,7 @@ async function snapshotTree(snap: Snapshot, records: ImageRecord[]): Promise<Res
   for (const { d, entries } of await ls(teamDirs(dirs))) dirs.set(d, entries.filter((e) => e.type === "dir").map((e) => e.name));
   const tars = new Set<string>();
   if (snap.savedImages) for (const { entries } of await ls([P.imagesDir])) for (const e of entries) if (e.type === "file") tars.add(e.path);
+  for (const r of records) if (imageSnaps.has(r.id.slice(7))) tars.add(tarOf(r));
   return restoreItems({ paths: snap.paths, records, dirs, tars, own: S().extraPaths });
 }
 
@@ -314,8 +322,11 @@ async function showImageInfo(records: ImageRecord[], roots: string[], loading: I
   }
 }
 
-/** Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. Returns the images now in Docker. */
-async function loadImages(snap: Snapshot, list: ImageRecord[]): Promise<ImageRecord[]> {
+/**
+ * Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. From the
+ * image's own snapshot, or for older backups from the tar inside the main snapshot. Returns the images now in Docker.
+ */
+async function loadImages(snap: Snapshot, list: ImageRecord[], imageSnaps: ImageSnaps): Promise<ImageRecord[]> {
   const dir = `${P.tmp}/images-${stamp()}`;
   const done: ImageRecord[] = [];
   try {
@@ -327,9 +338,11 @@ async function loadImages(snap: Snapshot, list: ImageRecord[]): Promise<ImageRec
         continue;
       }
       const ok = await task(t("restore.images.loading", { name: label }), async () => {
-        const r = await act(mock() ? "restic" : bin(), ["restore", snap.id, "--target", dir, "--include", globEscape(tarOf(x))], { env: resticEnv(), timeout: 3600000 });
+        const own = imageSnaps.get(x.id.slice(7));
+        const args = own ? ["restore", own, "--target", dir] : ["restore", snap.id, "--target", dir, "--include", globEscape(tarOf(x))];
+        const r = await act(mock() ? "restic" : bin(), args, { env: resticEnv(), timeout: 3600000 });
         if (r.code !== 0) return false;
-        return (await act("docker", ["load", "-i", `${dir}${tarOf(x)}`], { timeout: 3600000 })).code === 0;
+        return (await act("docker", ["load", "-i", own ? `${dir}/${x.id.slice(7)}.tar` : `${dir}${tarOf(x)}`], { timeout: 3600000 })).code === 0;
       });
       if (ok) { log.ok(t("restore.images.loaded", { name: label })); done.push(x); }
       else log.err(t("restore.images.loadFailed", { name: label }));
@@ -382,8 +395,8 @@ async function sendReport(head: string[], out: Outcome[]) {
 }
 
 /** Loads the chosen images and lets Coolify run them again: a rollback for built apps, a pinned digest for registry images. */
-async function putBack(snap: Snapshot, list: ImageRecord[], out: Outcome[]) {
-  const loaded = await loadImages(snap, list);
+async function putBack(snap: Snapshot, list: ImageRecord[], imageSnaps: ImageSnaps, out: Outcome[]) {
+  const loaded = await loadImages(snap, list, imageSnaps);
   const apps = loaded.flatMap((r) => { const a = appTarget(r); return a ? [{ r, a }] : []; });
   const pinned = new Map<string, { name: string; kind: PinTarget["kind"]; uuid: string; pins: PinTarget[] }>();
   for (const r of list) {
@@ -462,14 +475,17 @@ export async function restoreScreen() {
     let locked = false;
     let images: ImageRecord[] = [];
     let snapshot: Snapshot | null = null;
+    let imageSnaps: ImageSnaps = new Map();
     let head: string[] | null = null; // set once something was restored: then the report mail goes out
     try {
-      const snaps = await task(t("restore.loading"), () => loadSnapshots(), { doneLabel: (s) => t("restore.found", { n: s.length }) });
+      const loaded = await task(t("restore.loading"), () => loadSnapshots(), { doneLabel: (s) => t("restore.found", { n: s.snaps.length }) });
+      const snaps = loaded.snaps;
+      imageSnaps = loaded.imageSnaps;
       if (!snaps.length) { log.warn(t("restore.none")); await pressEnter(t("common.backToMenu")); return; }
       const snap = await chooseSnapshot(snaps);
       snapshot = snap;
       const records = await task(t("restore.images.reading"), () => loadRecords(snap).catch(() => []), { transient: true });
-      const sel = await chooseWhat(snap, records);
+      const sel = await chooseWhat(snap, records, imageSnaps);
       const roots = sel.roots;
       if (!roots.length && !sel.images.length) throw new StepError(t("restore.none"));
       let target = "/";
@@ -553,7 +569,7 @@ export async function restoreScreen() {
     // after the stopped containers are back: a rollback replaces them
     const out: Outcome[] = [];
     if (images.length && snapshot) {
-      await putBack(snapshot, images, out).catch((e) => (e instanceof CancelError ? log.info(`↩ ${t("restore.dropin.cancelled")}`) : log.err(clean(String((e as Error).message ?? e)))));
+      await putBack(snapshot, images, imageSnaps, out).catch((e) => (e instanceof CancelError ? log.info(`↩ ${t("restore.dropin.cancelled")}`) : log.err(clean(String((e as Error).message ?? e)))));
     }
     if (head) await sendReport(head, out);
     emit("");

@@ -278,7 +278,9 @@
       "stopFailed": "Container {name} could not be stopped – it is backed up while running",
       "stopped": "Stopped for the backup: {names}",
       "started": "Started again: {names}",
-      "imageNoSpace": "Image {image} not saved: not enough free disk space for it",
+      "imagesResticOld": "Self-built images not saved: restic is older than 0.17 (korektup → Settings → update restic)",
+      "imagesListFailed": "Self-built images not saved: the image backups in the repository could not be listed",
+      "imagesForgetFailed": "Image backups no longer needed could not be removed, trying again at the next cleanup",
       "imageSaveFailed": "Image {image} could not be saved (docker save)",
       "imagesSaved": "Self-built images saved: {n} new or changed",
       "leftoverStarted": "Started containers an interrupted run had left stopped: {names}",
@@ -853,7 +855,7 @@
       "on": "automatically (nightly)"
     },
     "saveImages": {
-      "on": "on (images built on this server, needs disk space)"
+      "on": "on (images built on this server)"
     },
     "uninstall": {
       "value": "remove korektup from this server"
@@ -1402,6 +1404,9 @@
     "keepElsewhere": "Keep this outside this server (password manager, printed) – c copies everything.",
     "summary": "Recovery info shown",
     "notSetUp": "Not set up yet – the recovery info exists once the Storage Box and the password are set."
+  },
+  "forgetImages": {
+    "done": "Image backups no longer needed removed: {n}"
   },
   "guard": {
     "conflict": "Another server made a backup under the name {host} on {when} – the cleanup (forget/prune) is skipped so neither server's backups are deleted. If that server is gone for good, this resolves itself after 7 days; otherwise give one of them its own name (korektup → Settings → Run the setup again)."

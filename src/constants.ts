@@ -55,6 +55,7 @@ export const P = {
   stopped: `${INSTALL_DIR}/stopped`,
   /** Image of every container at backup time, written by backup.sh into each snapshot (see services/images.ts) */
   images: `${INSTALL_DIR}/images.tsv`,
+  /** Where versions before image snapshots saved the tars, inside the main snapshot. */
   imagesDir: `${INSTALL_DIR}/images`,
   hooksDir: `${INSTALL_DIR}/hooks`,
   resticBin: "/usr/local/bin/restic",
@@ -63,6 +64,8 @@ export const P = {
 
 export const SSH_ALIAS = "storagebox";
 export const TAG = "coolify";
+/** One snapshot per self-built image, file "/<id hex>.tar" (save_images in generators/backup-script.ts). */
+export const IMAGE_TAG = "korektup-image";
 /**
  * Written into every generated file. Used to recognise "our" files, so it must never be
  * translated or changed.

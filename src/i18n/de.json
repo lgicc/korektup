@@ -278,7 +278,9 @@
       "stopFailed": "Container {name} konnte nicht gestoppt werden – er wird im laufenden Betrieb gesichert",
       "stopped": "Für das Backup gestoppt: {names}",
       "started": "Wieder gestartet: {names}",
-      "imageNoSpace": "Image {image} nicht gesichert: zu wenig freier Speicherplatz",
+      "imagesResticOld": "Selbst gebaute Images nicht gesichert: restic ist älter als 0.17 (korektup → Einstellungen → restic aktualisieren)",
+      "imagesListFailed": "Selbst gebaute Images nicht gesichert: die Image-Sicherungen im Repository konnten nicht gelesen werden",
+      "imagesForgetFailed": "Nicht mehr benötigte Image-Sicherungen konnten nicht entfernt werden, nächster Versuch beim nächsten Aufräumen",
       "imageSaveFailed": "Image {image} konnte nicht gesichert werden (docker save)",
       "imagesSaved": "Selbst gebaute Images gesichert: {n} neu oder geändert",
       "leftoverStarted": "Container gestartet, die ein abgebrochener Lauf gestoppt gelassen hatte: {names}",
@@ -853,7 +855,7 @@
       "on": "automatisch (nachts)"
     },
     "saveImages": {
-      "on": "an (auf diesem Server gebaute Images, braucht Speicherplatz)"
+      "on": "an (auf diesem Server gebaute Images)"
     },
     "uninstall": {
       "value": "korektup von diesem Server entfernen"
@@ -1402,6 +1404,9 @@
     "keepElsewhere": "Bewahre das außerhalb dieses Servers auf (Passwort-Manager, ausgedruckt) – c kopiert alles.",
     "summary": "Notfalldaten angezeigt",
     "notSetUp": "Noch nicht eingerichtet – die Notfalldaten gibt es, sobald Storage Box und Passwort gesetzt sind."
+  },
+  "forgetImages": {
+    "done": "Nicht mehr benötigte Image-Sicherungen entfernt: {n}"
   },
   "guard": {
     "conflict": "Ein anderer Server hat am {when} unter dem Namen {host} ein Backup gemacht – das Aufräumen (forget/prune) wird übersprungen, damit keine Backups eines der Server gelöscht werden. Ist der andere Server endgültig weg, erledigt sich das nach 7 Tagen von selbst; sonst einem der beiden einen eigenen Namen geben (korektup → Einstellungen → Einrichtung erneut ausführen)."

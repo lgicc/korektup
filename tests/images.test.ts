@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { changedSince, parseImages, pinRef, relevantImages, repoOf } from "../src/services/images.ts";
+import { listingSnaps } from "../src/commands/forget-images.ts";
+import { parseSnapshots } from "../src/screens/restore.ts";
+import { changedSince, orphanImageSnaps, parseImages, parseImageSnaps, pinRef, relevantImages, repoOf } from "../src/services/images.ts";
 
 const ID1 = "sha256:" + "a".repeat(64);
 const ID2 = "sha256:" + "b".repeat(64);
@@ -55,5 +57,37 @@ describe("image list", () => {
     expect(changedSince(list[0]!, now(ID1))).toBe(false);
     expect(changedSince(list[0]!, now(ID2))).toBe(true);
     expect(changedSince(list[0]!, [])).toBeUndefined();
+  });
+});
+
+describe("image snapshots", () => {
+  const H = (c: string) => c.repeat(64);
+  const JSON_ = JSON.stringify([
+    { id: H("1"), time: "2026-11-01T03:00:00Z", paths: [`/${H("a")}.tar`], tags: ["korektup-image", "m-abc"] },
+    { id: H("2"), time: "2026-11-02T03:00:00Z", paths: [`/${H("a")}.tar`], tags: ["korektup-image"] },
+    { id: H("3"), time: "2026-11-02T03:00:00Z", paths: [`/${H("b")}.tar`], tags: ["korektup-image"] },
+    { id: H("4"), time: "2026-11-02T03:00:00Z", paths: ["/etc/passwd"], tags: ["korektup-image"] },
+    { id: H("5"), time: "2026-11-02T02:00:00Z", paths: ["/data/coolify", "/opt/korektup/images.tsv"], tags: ["coolify", "m-abc"] },
+    { id: H("6"), time: "2026-10-02T02:00:00Z", paths: ["/data/coolify"], tags: ["coolify"] },
+    { id: H("7"), time: "2026-11-02T02:30:00Z", paths: ["/data/coolify/backups", "/opt/korektup/images.tsv"], tags: ["coolify-dumps"] },
+  ]);
+
+  test("parsed newest first, only the image tag with one file named by an id", () => {
+    expect(parseImageSnaps(JSON_).map((s) => [s.id[0], s.hex[0]])).toEqual([["2", "a"], ["3", "b"], ["1", "a"]]);
+    expect(parseImageSnaps("not json")).toEqual([]);
+  });
+
+  test("orphans: images no backup lists, and older duplicates", () => {
+    const drop = orphanImageSnaps(parseImageSnaps(JSON_), new Set([H("a")]));
+    expect(drop.map((s) => s.id[0]).sort()).toEqual(["1", "3"]);
+    expect(orphanImageSnaps(parseImageSnaps(JSON_), new Set([H("a"), H("b")])).map((s) => s.id[0])).toEqual(["1"]);
+  });
+
+  test("only full backups with an images.tsv are read", () => {
+    expect(listingSnaps(JSON_)).toEqual([H("5")]);
+  });
+
+  test("the restore list leaves image snapshots out", () => {
+    expect(parseSnapshots(JSON_).map((s) => s.id[0])).toEqual(["7", "5", "6"]);
   });
 });

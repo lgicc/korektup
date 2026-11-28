@@ -1,4 +1,4 @@
-import { P } from "../constants.ts";
+import { IMAGE_TAG, P } from "../constants.ts";
 import { isSafePath } from "../config/schema.ts";
 import { clean } from "../lib/text.ts";
 import type { ContainerInfo } from "./scan.ts";
@@ -73,8 +73,36 @@ export function parseImages(text: string): ImageRecord[] {
   return res;
 }
 
-/** Where backup.sh saves a self-built image (save_images): named by its id. */
+/** Where versions before image snapshots saved a self-built image inside the main snapshot. */
 export const tarOf = (r: { id: string }) => `${P.imagesDir}/${r.id.slice(7)}.tar`;
+
+export interface ImageSnap { id: string; hex: string; time: number }
+const IMAGE_FILE = /^\/([0-9a-f]{64})\.tar$/;
+
+/** Image snapshots as save_images in backup.sh makes them: tag IMAGE_TAG, one file "/<id hex>.tar". Newest first. */
+export function parseImageSnaps(json: string): ImageSnap[] {
+  let arr: unknown;
+  try { arr = JSON.parse(json); } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  const res: ImageSnap[] = [];
+  for (const x of arr as Record<string, unknown>[]) {
+    if (!Array.isArray(x.tags) || !x.tags.includes(IMAGE_TAG) || typeof x.id !== "string" || !/^[0-9a-f]{64}$/.test(x.id)) continue;
+    const paths = Array.isArray(x.paths) ? x.paths : [];
+    const m = paths.length === 1 ? IMAGE_FILE.exec(String(paths[0])) : null;
+    const time = Date.parse(String(x.time ?? ""));
+    if (m && Number.isFinite(time)) res.push({ id: x.id, hex: m[1]!, time: Math.floor(time / 1000) });
+  }
+  return res.sort((a, b) => b.time - a.time);
+}
+
+/** Image snapshots no remaining backup lists in its images.tsv, and older duplicates of one image. `snaps` newest first, as parseImageSnaps returns them. */
+export function orphanImageSnaps(snaps: ImageSnap[], used: Set<string>): ImageSnap[] {
+  const kept = new Set<string>();
+  return snaps.filter((s) => {
+    if (used.has(s.hex) && !kept.has(s.hex)) { kept.add(s.hex); return false; }
+    return true;
+  });
+}
 
 /** "repo" of a reference: a ":tag" after the last "/" is cut off (a ":port" before it stays). */
 export const repoOf = (ref: string) => {

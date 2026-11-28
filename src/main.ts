@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { rescanCommand } from "./commands/rescan.ts";
+import { forgetImagesCommand } from "./commands/forget-images.ts";
 import { guardCommand } from "./commands/guard.ts";
 import { interactiveCommand } from "./commands/setup.ts";
 import { statusCommand } from "./commands/status.ts";
@@ -40,7 +41,7 @@ async function main() {
   const upgrade = ARGS.includes("upgrade") || ARGS.includes("--upgrade");
   const setup = ARGS.includes("setup") || ARGS.includes("--setup");
   const uninstall = ARGS.includes("uninstall") || ARGS.includes("--uninstall");
-  const known = ["--rescan", "--status", "--retention-guard", "setup", "--setup", "upgrade", "--upgrade", "--post-upgrade", "uninstall", "--uninstall", ...(upgrade ? ["--force", "--auto"] : []), ...(ARGS.includes("--status") ? ["--full"] : [])];
+  const known = ["--rescan", "--status", "--retention-guard", "--forget-images", "setup", "--setup", "upgrade", "--upgrade", "--post-upgrade", "uninstall", "--uninstall", ...(upgrade ? ["--force", "--auto"] : []), ...(ARGS.includes("--status") ? ["--full"] : [])];
   const unknown = ARGS.find((a) => !known.includes(a));
   if (unknown) { usage(); fatal(t("cli.unknownOption", { option: clean(unknown) })); }
 
@@ -53,6 +54,7 @@ async function main() {
   try { process.umask(0o077); } catch { /* not available everywhere */ }
 
   if (ARGS.includes("--retention-guard")) process.exit(await guardCommand());
+  if (ARGS.includes("--forget-images")) process.exit(await forgetImagesCommand());
   if (ARGS.includes("--rescan")) process.exit(await rescanCommand());
   if (ARGS.includes("--status")) process.exit(await statusCommand());
   if (upgrade) process.exit(await upgradeCommand());

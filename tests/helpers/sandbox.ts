@@ -31,6 +31,12 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     `if [[ "$1" == backup && -n "\${FAKE_BACKUP_FAILS:-}" ]]; then n=$(cat "${dir}/fails" 2>/dev/null || echo 0);`,
     `  if (( n < FAKE_BACKUP_FAILS )); then echo $((n + 1)) > "${dir}/fails"; echo "Fatal: unable to open repository: connection lost"; exit 1; fi; fi`,
     'case "$1" in',
+    // An image backup: runs the command after "--" like restic, FAKE_IMAGE_SNAPS → snapshots --tag korektup-image lists these
+    `  backup) if [[ "$2" == --help ]]; then if [[ -z "\${FAKE_NO_STDIN_CMD:-}" ]]; then echo "  --stdin-from-command"; fi; exit 0; fi;`,
+    `          if [[ "$2" == --stdin-from-command ]]; then while [[ "$1" != -- ]]; do shift; done; shift; "$@" > "${dir}/image-stream" || exit 1; echo "snapshot 1mage000 saved"; exit 0; fi ;;`,
+    '  snapshots) if [[ "$*" == *korektup-image* ]]; then echo "[${FAKE_IMAGE_SNAPS:-}]"; exit "${FAKE_SNAPSHOTS_RC:-0}"; fi ;;',
+    "esac",
+    'case "$1" in',
     // Progress like restic prints it with RESTIC_PROGRESS_FPS (status line + files being read).
     '  backup) echo "[0:00] 0 files, 0 B, 0 errors"; echo "[0:01] 50.00%  6 files 1.500 MiB, total 12 files 3.000 MiB, 0 errors ETA 0:01";',
     '          echo "/data/coolify/source/app/file.txt"; echo "[0:02] 75.00%  9 files 2.250 MiB, total 12 files 3.000 MiB, 0 errors ETA 0:00";',
@@ -54,19 +60,19 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
   fake("hostname", "echo test-host");
   // docker: FAKE_RUNNING=false → the container is not running; FAKE_START_RC → docker start fails;
   // FAKE_IDS → docker ps lists these containers (one fake rustfs container in the image list);
-  // FAKE_LOCAL=1 → its image was built on the server (no digest); FAKE_SIZE → image size in bytes
+  // FAKE_LOCAL=1 → its image was built on the server (no digest); FAKE_SAVE_RC → docker save fails
   fake("docker", [
     `echo "docker $*" >> "${dir}/calls"`,
     'case "$1" in',
     '  ps) if [[ -n "${FAKE_IDS:-}" ]]; then echo "$FAKE_IDS"; fi ;;',
     `  inspect) if [[ "$3" == c* ]]; then printf 'c\\t/rustfs-1\\trustfs/rustfs:latest\\tsha256:%s\\ttrue\\tp\\tprod\\ts3\\t/data;;\\n' "$(printf 'a%.0s' {1..64})";`,
     '           else echo "${FAKE_RUNNING:-true}"; fi ;;',
-    `  image) if [[ -n "\${FAKE_LOCAL:-}" ]]; then printf 'i\\tsha256:%s\\t\\tapp:abc\\t%s\\n' "$(printf 'a%.0s' {1..64})" "\${FAKE_SIZE:-1000}"; exit 0; fi;
+    `  image) if [[ -n "\${FAKE_LOCAL:-}" ]]; then printf 'i\\tsha256:%s\\t\\tapp:abc\\t1000\\n' "$(printf 'a%.0s' {1..64})"; exit 0; fi;
            printf 'i\\tsha256:%s\\trustfs/rustfs@sha256:%s\\trustfs/rustfs:latest\\n' "$(printf 'a%.0s' {1..64})" "$(printf 'd%.0s' {1..64})" ;;`,
     // FAKE_DUMP=<epoch>: Coolify's database answers with this finish time; unset: it cannot be read
     '  exec) if [[ -n "${FAKE_DUMP:-}" ]]; then echo "$FAKE_DUMP"; exit 0; fi; exit 1 ;;',
     '  start) exit "${FAKE_START_RC:-0}" ;;',
-    '  save) echo "image $*" > "$3" ;;',
+    '  save) echo "image $*"; exit "${FAKE_SAVE_RC:-0}" ;;',
     "esac",
     "exit 0",
   ].join("\n"));
