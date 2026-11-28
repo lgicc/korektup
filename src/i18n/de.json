@@ -351,7 +351,7 @@
     "sshkey": {
       "title": "SSH-Key erzeugen",
       "short": "SSH-Key",
-      "desc": "Erzeugt einen ed25519-Schlüssel ohne Passphrase, damit Backups unbeaufsichtigt laufen können. Ein vorhandener Schlüssel wird erkannt und nicht ohne Nachfrage überschrieben.",
+      "desc": "Erzeugt einen ed25519-Schlüssel ohne Passphrase, damit Backups unbeaufsichtigt laufen können. Ein Schlüssel in /root/.ssh, der sich schon an der Storage Box anmeldet, wird stattdessen weiterverwendet. Ein vorhandener Schlüssel wird nie ohne Nachfrage überschrieben.",
       "pubMissing": "privater Schlüssel vorhanden, öffentlicher fehlt",
       "missing": "noch kein Schlüssel",
       "derive": "öffentlichen Schlüssel ableiten",
@@ -360,7 +360,10 @@
       "existsWarning": "Es gibt bereits einen privaten Schlüssel. Wird er überschrieben, sperrst du dich bei allen Servern aus, die ihm vertrauen.",
       "overwrite": "Schlüssel wirklich überschreiben?",
       "generating": "ed25519-Schlüssel erzeugen",
-      "record": "SSH-Key erzeugt: {file}"
+      "record": "SSH-Key erzeugt: {file}",
+      "searching": "Suche einen SSH-Key, der sich schon an der Storage Box anmeldet",
+      "reused": "Vorhandener Key meldet sich an der Storage Box an, wird weiterverwendet: {file}",
+      "recordReused": "Vorhandenen SSH-Key {file} nach {target} kopiert"
     },
     "sshconfig": {
       "title": "SSH-Config anlegen",
@@ -930,7 +933,8 @@
       "passwordIntro": "korektup meldet sich mit einem eigenen SSH-Key an der Storage Box an. Um diesen Key zu installieren, wird einmalig das Storage-Box-Passwort gebraucht.",
       "password": "Storage-Box-Passwort",
       "passwordHint": "nur einmal für den Key-Upload, wird nie gespeichert · leer = während der Einrichtung eintippen",
-      "keyWorks": "Key-Login auf diese Storage Box funktioniert bereits – kein Passwort nötig."
+      "keyWorks": "Key-Login auf diese Storage Box funktioniert bereits – kein Passwort nötig.",
+      "existingKey": "{file} meldet sich schon an dieser Storage Box an. korektup verwendet ihn weiter, kein Passwort nötig."
     },
     "password": {
       "question": "Es ist bereits ein Repository-Passwort gespeichert.",

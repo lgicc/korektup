@@ -8,6 +8,7 @@ import { c } from "../lib/colors.ts";
 import { clock, timeZone } from "../lib/format.ts";
 import { pad, vis, wrap } from "../lib/text.ts";
 import { repo } from "../services/restic.ts";
+import { findExistingKey } from "../services/ssh.ts";
 import { askCreds, saveCreds, type Creds } from "../steps/creds.ts";
 import { execStep, needsWork, refresh, refreshAfter } from "../steps/engine.ts";
 import { STEPS } from "../steps/index.ts";
@@ -16,7 +17,7 @@ import { askPaths, countSelected, savePaths, type PathSelection } from "../steps
 import { offerTakeover } from "../steps/repo.ts";
 import { clearPreset, preset, satisfied, scan, status } from "../steps/state.ts";
 import type { StepId } from "../steps/types.ts";
-import { CancelError, emit, log, logWidth, StepError, withPage } from "../ui/page.ts";
+import { CancelError, emit, log, logWidth, StepError, task, withPage } from "../ui/page.ts";
 import { confirm, input, pressEnter, select } from "../ui/widgets/index.ts";
 import { applySettings, currentSettings, editSettings } from "./settings.ts";
 
@@ -49,6 +50,11 @@ const ask: { [K in Section]: (prev: Partial<Answers>) => Promise<Answers[K]> } =
     const sameBox = cfg.host === creds.host && cfg.user === creds.user && cfg.port === creds.port;
     if (sameBox && status.get("upload")?.state === "done") {
       log.ok(t("wizard.box.keyWorks"));
+      return { creds, boxPassword: "" };
+    }
+    const existing = await task(t("steps.sshkey.searching"), () => findExistingKey(creds), { transient: true });
+    if (existing) {
+      log.ok(t("wizard.box.existingKey", { file: existing }));
       return { creds, boxPassword: "" };
     }
     log.info(t("wizard.box.passwordIntro"));

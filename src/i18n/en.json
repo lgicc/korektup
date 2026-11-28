@@ -351,7 +351,7 @@
     "sshkey": {
       "title": "Create SSH key",
       "short": "SSH key",
-      "desc": "Creates an ed25519 key without passphrase so backups can run unattended. An existing key is detected and never overwritten without asking.",
+      "desc": "Creates an ed25519 key without passphrase so backups can run unattended. A key in /root/.ssh that already logs in to the Storage Box is reused instead. An existing key is never overwritten without asking.",
       "pubMissing": "private key present, public key missing",
       "missing": "no key yet",
       "derive": "deriving public key",
@@ -360,7 +360,10 @@
       "existsWarning": "A private key already exists. Overwriting it locks out every server that trusts it.",
       "overwrite": "Really overwrite the key?",
       "generating": "Generating ed25519 key",
-      "record": "SSH key created: {file}"
+      "record": "SSH key created: {file}",
+      "searching": "Looking for an SSH key that already logs in to the Storage Box",
+      "reused": "Existing key logs in to the Storage Box, reusing it: {file}",
+      "recordReused": "Existing SSH key {file} copied to {target}"
     },
     "sshconfig": {
       "title": "Create SSH config",
@@ -930,7 +933,8 @@
       "passwordIntro": "korektup logs in to the Storage Box with its own SSH key. To install that key, the Storage Box password is needed once.",
       "password": "Storage Box password",
       "passwordHint": "used once for the key upload, never stored · empty = type it in during the setup",
-      "keyWorks": "Key login to this Storage Box already works – no password needed."
+      "keyWorks": "Key login to this Storage Box already works – no password needed.",
+      "existingKey": "{file} already logs in to this Storage Box. korektup reuses it, no password needed."
     },
     "password": {
       "question": "A repository password is already stored.",

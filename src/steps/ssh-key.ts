@@ -4,6 +4,7 @@ import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { readSafe } from "../lib/fsutil.ts";
 import { clean } from "../lib/text.ts";
+import { findExistingKey } from "../services/ssh.ts";
 import { removeAct, secureDir, writeFileAct } from "../system/fs.ts";
 import { act, must, run } from "../system/process.ts";
 import { record } from "../system/session.ts";
@@ -33,6 +34,17 @@ export const sshKey = defineStep({
       log.ok(t("steps.sshkey.pubRestored", { file: pub }));
       record(t("steps.sshkey.recordDerived"));
       return;
+    }
+    if (!existsSync(P.sshKey)) {
+      const existing = await task(t("steps.sshkey.searching"), () => findExistingKey(), { transient: true });
+      if (existing) {
+        const derived = must(await run("ssh-keygen", ["-y", "-f", existing]), t("steps.sshkey.derive"));
+        await writeFileAct(P.sshKey, readSafe(existing), 0o600);
+        await writeFileAct(pub, derived.out, 0o644);
+        log.ok(t("steps.sshkey.reused", { file: existing }));
+        record(t("steps.sshkey.recordReused", { file: existing, target: P.sshKey }));
+        return;
+      }
     }
     if (existsSync(P.sshKey)) {
       log.warn(t("steps.sshkey.existsWarning"));
