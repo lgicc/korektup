@@ -39,6 +39,26 @@ describe("cron", () => {
   });
 });
 
+describe("Coolify dumps", () => {
+  test("checked every 5 minutes if the backup contains Coolify's dump folder", () => {
+    setConfig({ paths: ["/data/coolify"] });
+    expect(cronContent()).toContain("*/5 * * * * root umask 077; /opt/korektup/backup.sh --dumps >> /var/log/korektup.log 2>&1");
+    expect(generateScript(["/data/coolify"])).toContain('DUMPS_DIR="/data/coolify/backups"');
+    setConfig({ paths: ["/data/coolify/backups"] });
+    expect(cronContent()).toContain("--dumps");
+    setConfig({ paths: ["/data/coolify/source", "/data/coolify/backupsx"] });
+    expect(cronContent()).not.toContain("--dumps");
+    expect(generateScript(["/data/coolify/source"])).toContain('DUMPS_DIR=""');
+  });
+
+  test("own retention, never all of it switched off", () => {
+    setConfig({ repoPath: "r", settings: { dumpKeepHourly: 0, dumpKeepDaily: 3 } });
+    expect(generateScript(["/data/coolify"])).toContain("DUMP_FORGET_ARGS=(--keep-daily 3)\n");
+    setConfig({ repoPath: "r", settings: { dumpKeepHourly: 0, dumpKeepDaily: 0 } });
+    expect(generateScript(["/data/coolify"])).toContain("DUMP_FORGET_ARGS=(--keep-hourly 48)\n");
+  });
+});
+
 describe("backup.sh", () => {
   test("contains no credentials and quotes paths", () => {
     setConfig({

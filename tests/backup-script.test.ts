@@ -465,4 +465,72 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(body).toContain("Warnungen:");
     expect(body).toMatch(/^Pfade: +1 gesichert$/m);
   });
+  test("dump run: silent and without restic when Coolify finished no new dump", () => {
+    const sb = make({ mailMode: "always", dumps: true });
+    writeFileSync(path.join(sb.dir, "dumps-seen"), "100\n");
+    const r = sb.run({ FAKE_DUMP: "100" }, ["--dumps"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toBe("");
+    expect(sb.calls().some((c) => c.startsWith("restic"))).toBe(false);
+  });
+
+  test("dump run: a new dump backs up only the dump folder, with its own tag, retention and state", () => {
+    const sb = make({ mailMode: "always", dumps: true, settings: { monitorUrl: "https://hc.example.com/x" } });
+    writeFileSync(path.join(sb.dir, "dumps-seen"), "100\n");
+    writeFileSync(path.join(sb.dir, "missing-state"), "1 /gone\n");
+    const r = sb.run({ FAKE_DUMP: "200" }, ["--dumps"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("Coolify finished a new database dump");
+    const calls = sb.calls();
+    const backup = calls.find((c) => c.startsWith("restic backup"))!;
+    expect(backup).toContain(`${sb.dir}/dumps`);
+    expect(backup).not.toContain(`${sb.dir}/data`);
+    expect(backup).toContain("--tag coolify-dumps --host test-host");
+    expect(calls.some((c) => c.startsWith("restic forget --tag coolify-dumps --host test-host --group-by host --keep-hourly 48 --keep-daily 14"))).toBe(true);
+    expect(calls).not.toContain("restic prune");
+    expect(calls.some((c) => c.startsWith("restic check") || c.startsWith("docker ps") || c.startsWith("curl"))).toBe(false);
+    expect(parseState(sb.read("state-dumps"))!.status).toBe("ok");
+    expect(sb.read("state")).toBe(""); // never hides the result of the full backup
+    expect(sb.read("dumps-seen")).toBe("200\n");
+    expect(sb.read("missing-state")).toBe("1 /gone\n");
+    expect(sb.read("notes")).not.toBe(""); // left for the full backup's mail
+  });
+
+  test("dump run: unreadable backup times send one notice and leave the dumps to the full backup", () => {
+    const sb = make({ mailMode: "problems", dumps: true });
+    expect(sb.run({}, ["--dumps"]).code).toBe(0);
+    expect(sb.calls().some((c) => c.startsWith("restic"))).toBe(false);
+    const eml = sb.read("mail.eml");
+    expect(eml).toMatch(/^Subject: \[korektup\] NOTICE - test-host - /m);
+    expect(mailBody(sb)).toContain("Coolify's backup times could not be read");
+    expect(mailBody(sb)).not.toContain("Paths:");
+    expect(sb.read("state-dumps")).toBe("");
+    rmSync(path.join(sb.dir, "mail.eml"));
+    expect(sb.run({}, ["--dumps"]).out).toBe(""); // only once
+    expect(sb.read("mail.eml")).toBe("");
+    expect(sb.run({ FAKE_DUMP: "200" }, ["--dumps"]).code).toBe(0); // readable again
+    expect(existsSync(path.join(sb.dir, "dumps-unreadable"))).toBe(false);
+    expect(sb.read("dumps-seen")).toBe("200\n");
+    expect(sb.run({}).code).toBe(0); // the full backup does not depend on it
+    expect(parseState(sb.read("state"))!.status).toBe("ok");
+  });
+
+  test("dump run: skipped quietly while another backup runs, failure mails with dumps in the subject", () => {
+    const sb = make({ mailMode: "always", dumps: true });
+    const r = spawnSync("bash", ["-c", `exec 8>>"${sb.dir}/lock"; flock -n 8 || exit 99; FAKE_DUMP=200 bash "${sb.dir}/backup.sh" --dumps`], { env: { ...process.env, TMPDIR: sb.dir }, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(sb.read("dumps-seen")).toBe(""); // tried again at the next check
+    expect(sb.run({ FAKE_DUMP: "200", FAKE_BACKUP_RC: "1" }, ["--dumps"]).code).not.toBe(0);
+    expect(sb.read("mail.eml")).toMatch(/^Subject: \[korektup\] ERROR - test-host \(dumps\) - /m);
+    expect(sb.read("dumps-seen")).toBe("");
+    expect(sb.run({}, ["--bogus"]).code).toBe(2);
+  });
+
+  test("full backup: remembers the newest dump it contains, so no dump run repeats it", () => {
+    const sb = make({ mailMode: "off", dumps: true });
+    expect(sb.run({ FAKE_DUMP: "300" }).code).toBe(0);
+    expect(sb.read("dumps-seen")).toBe("300\n");
+    expect(sb.calls().some((c) => c.startsWith("restic backup") && c.includes("--tag coolify "))).toBe(true);
+  });
 });

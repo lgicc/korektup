@@ -20,7 +20,7 @@ import { chooseVersion } from "./version.ts";
 
 export type SettingsExit = "wizard" | "uninstall" | "exit";
 
-type KeepKey = "keepDaily" | "keepWeekly" | "keepMonthly" | "keepYearly";
+type KeepKey = "keepDaily" | "keepWeekly" | "keepMonthly" | "keepYearly" | "dumpKeepHourly" | "dumpKeepDaily";
 
 export const currentSettings = (): Settings => copySettings({ ...S(), language: S().language ?? locale() });
 
@@ -92,6 +92,8 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
     keep("keepWeekly"),
     keep("keepMonthly"),
     keep("keepYearly"),
+    keep("dumpKeepHourly"),
+    keep("dumpKeepDaily"),
     { id: "ex", label: t("settings.fields.excludes"), section: t("settings.sections.content"), value: () => tn("settings.excludes.count", draft.excludes.length) },
     { id: "extra", label: t("settings.fields.extraPaths"), value: () => (draft.extraPaths.length ? tn("settings.extra.count", draft.extraPaths.length) : c.gray(t("settings.extra.none"))) },
     { id: "stop", label: t("settings.fields.stopContainers"), value: () => (draft.stopContainers.length ? tn("settings.stop.count", draft.stopContainers.length) : c.gray(t("settings.stop.off"))) },
@@ -120,7 +122,7 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
     try {
       if (action === "time") {
         draft.backupTime = await input({ message: t("settings.input.time"), default: draft.backupTime, hint: t("settings.input.timeHint", { tz: timeZone() }), validate: (v) => (RE_TIME.test(v) ? null : t("validate.time")) });
-      } else if (action === "keepDaily" || action === "keepWeekly" || action === "keepMonthly" || action === "keepYearly") {
+      } else if (action === "keepDaily" || action === "keepWeekly" || action === "keepMonthly" || action === "keepYearly" || action === "dumpKeepHourly" || action === "dumpKeepDaily") {
         draft[action] = Number(await input({ message: fields.find((f) => f.id === action)!.label, default: String(draft[action]), validate: (v) => (/^\d{1,3}$/.test(v) ? null : t("validate.number999")) }));
       } else if (action === "ex") {
         draft.excludes = await editList({
@@ -172,6 +174,7 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
         return null;
       } else if (action === "save") {
         if (!draft.keepDaily && !draft.keepWeekly && !draft.keepMonthly && !draft.keepYearly) { log.warn(t("settings.preview.retentionInvalid")); continue; }
+        if (!draft.dumpKeepHourly && !draft.dumpKeepDaily) { log.warn(t("settings.dumps.keepNone")); continue; }
         return draft;
       }
     } catch (e) { if (!(e instanceof CancelError)) throw e; }

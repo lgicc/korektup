@@ -14,6 +14,9 @@ export interface Settings {
   stopContainers: string[];
   /** docker save the images built on this server (no registry digest) into every backup */
   saveImages: boolean;
+  /** Retention of the snapshots made after every Coolify database dump. */
+  dumpKeepHourly: number;
+  dumpKeepDaily: number;
   checkPercent: number; // 0 = off, otherwise check x % of the data once a week (rotating through all data)
   /** "minor": only within the current major version. */
   autoUpdate: "off" | "minor" | "all";
@@ -34,6 +37,8 @@ export const DEFAULT_SETTINGS: Settings = {
   extraPaths: [],
   stopContainers: [],
   saveImages: false,
+  dumpKeepHourly: 48,
+  dumpKeepDaily: 14,
   checkPercent: 5,
   autoUpdate: "off",
   resticAutoUpdate: true,
@@ -127,6 +132,8 @@ export function sanitizeConfig(raw: unknown): Config {
       ? [...new Set(s.stopContainers.filter((x): x is string => typeof x === "string" && RE_CONTAINER.test(x)))].slice(0, 50)
       : [],
     saveImages: s.saveImages === true,
+    dumpKeepHourly: clampInt(s.dumpKeepHourly, 0, 999, d.dumpKeepHourly),
+    dumpKeepDaily: clampInt(s.dumpKeepDaily, 0, 999, d.dumpKeepDaily),
     checkPercent: clampInt(s.checkPercent, 0, 100, d.checkPercent),
     autoUpdate: s.autoUpdate === "minor" || s.autoUpdate === "all" ? s.autoUpdate : "off",
     resticAutoUpdate: typeof s.resticAutoUpdate === "boolean" ? s.resticAutoUpdate : d.resticAutoUpdate,
@@ -135,6 +142,7 @@ export function sanitizeConfig(raw: unknown): Config {
   };
   const st = out.settings;
   if (!st.keepDaily && !st.keepWeekly && !st.keepMonthly && !st.keepYearly) st.keepDaily = d.keepDaily;
+  if (!st.dumpKeepHourly && !st.dumpKeepDaily) st.dumpKeepHourly = d.dumpKeepHourly;
 
   const m = (r.mail && typeof r.mail === "object" ? r.mail : null) as Record<string, unknown> | null;
   if (m && typeof m.host === "string" && RE_HOST.test(m.host) && typeof m.from === "string" && RE_MAIL.test(m.from) && Array.isArray(m.to)) {

@@ -11,12 +11,12 @@ import { generateScript } from "../../src/generators/backup-script.ts";
 
 export interface Sandbox {
   dir: string;
-  run(env?: Record<string, string>): { code: number; out: string };
+  run(env?: Record<string, string>, args?: string[]): { code: number; out: string };
   read(f: string): string;
   calls(): string[];
 }
 
-export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: string[]; settings?: Record<string, unknown>; hostTag?: string } = {}): Sandbox {
+export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: string[]; settings?: Record<string, unknown>; hostTag?: string; dumps?: boolean } = {}): Sandbox {
   const dir = mkdtempSync(path.join(os.tmpdir(), "korektup-test-"));
   const bin = path.join(dir, "bin");
   mkdirSync(bin);
@@ -63,6 +63,8 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     '           else echo "${FAKE_RUNNING:-true}"; fi ;;',
     `  image) if [[ -n "\${FAKE_LOCAL:-}" ]]; then printf 'i\\tsha256:%s\\t\\tapp:abc\\t%s\\n' "$(printf 'a%.0s' {1..64})" "\${FAKE_SIZE:-1000}"; exit 0; fi;
            printf 'i\\tsha256:%s\\trustfs/rustfs@sha256:%s\\trustfs/rustfs:latest\\n' "$(printf 'a%.0s' {1..64})" "$(printf 'd%.0s' {1..64})" ;;`,
+    // FAKE_DUMP=<epoch>: Coolify's database answers with this finish time; unset: it cannot be read
+    '  exec) if [[ -n "${FAKE_DUMP:-}" ]]; then echo "$FAKE_DUMP"; exit 0; fi; exit 1 ;;',
     '  start) exit "${FAKE_START_RC:-0}" ;;',
     '  save) echo "image $*" > "$3" ;;',
     "esac",
@@ -85,6 +87,10 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     .replace('"/run/korektup.lock"', `"${dir}/lock"`)
     .replace('"/run/korektup.progress"', `"${dir}/progress"`)
     .replace('"/opt/korektup/state"', `"${dir}/state"`)
+    .replace(/^DUMPS_DIR=.*$/m, o.dumps ? `DUMPS_DIR="${dir}/dumps"` : 'DUMPS_DIR=""')
+    .replace('"/opt/korektup/dumps-seen"', `"${dir}/dumps-seen"`)
+    .replace('"/opt/korektup/dumps-unreadable"', `"${dir}/dumps-unreadable"`)
+    .replace('"/opt/korektup/state-dumps"', `"${dir}/state-dumps"`)
     .replace('"/opt/korektup/notes"', `"${dir}/notes"`)
     .replace('"/opt/korektup/smtp.conf"', `"${dir}/smtp.conf"`)
     .replace('"/opt/korektup/missing"', `"${dir}/missing-state"`)
@@ -99,13 +105,14 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     .replace('KOREKTUP_BIN="/opt/korektup/korektup"', `KOREKTUP_BIN="${bin}/korektup"`)
     .replace(/^RETRY_WAITS=\(.*$/m, "RETRY_WAITS=(0 0)")
     .replace(/^UPDATE_WAIT=\d+/m, 'UPDATE_WAIT="${TEST_UPDATE_WAIT:-10}"');
+  if (o.dumps) mkdirSync(path.join(dir, "dumps"));
   writeFileSync(path.join(dir, "backup.sh"), sh, { mode: 0o700 });
   writeFileSync(path.join(dir, "smtp.conf"), 'url = "smtp://x"\n', { mode: 0o600 });
   writeFileSync(path.join(dir, "notes"), "+ new in the backup: /data/coolify/services/abc\n");
   return {
     dir,
-    run(env = {}) {
-      const r = spawnSync("bash", [path.join(dir, "backup.sh")], { env: { ...process.env, TMPDIR: dir, ...env }, encoding: "utf8" });
+    run(env = {}, args = []) {
+      const r = spawnSync("bash", [path.join(dir, "backup.sh"), ...args], { env: { ...process.env, TMPDIR: dir, ...env }, encoding: "utf8" });
       return { code: r.status ?? -1, out: (r.stdout ?? "") + (r.stderr ?? "") };
     },
     read: (f) => { try { return readFileSync(path.join(dir, f), "utf8"); } catch { return ""; } },

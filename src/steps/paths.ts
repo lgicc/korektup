@@ -4,7 +4,7 @@ import { readSafe } from "../lib/fsutil.ts";
 import { clean } from "../lib/text.ts";
 import { cfg, S, saveConfig } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
-import { computeSizes, covered, scanPaths, selectionToPaths, type ScanItem } from "../services/scan.ts";
+import { computeSizes, covered, isDumpItem, scanPaths, selectionToPaths, withDumps, type ScanItem } from "../services/scan.ts";
 import { record } from "../system/session.ts";
 import { ask, log, StepError, task } from "../ui/page.ts";
 import { invalidate } from "../ui/screen.ts";
@@ -39,7 +39,7 @@ export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<Path
   const excluded = new Set(prev.excluded ?? []);
   const known = new Set(prev.known ?? []);
   const newBadge = t("steps.paths.newBadge");
-  const citems: (CItem<string> & { item?: ScanItem })[] = items.map((it) => ({
+  const citems: (CItem<string> & { item?: ScanItem })[] = items.filter((it) => !isDumpItem(it)).map((it) => ({
     label: it.label, value: it.path, tree: it.tree, hint: it.hint, item: it,
     badge: [known.size && !covered(it.path, known) ? newBadge : "", it.badge ?? ""].filter(Boolean).join(" ") || undefined,
     checked: !covered(it.path, excluded),
@@ -64,9 +64,9 @@ export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<Path
   if (citems.some((i) => i.badge?.includes("DB") && i.checked)) log.info(t("steps.paths.dbHint"));
   const picked = new Set(chosen);
   const sel = selectionToPaths(items, (it) => picked.has(it.path));
+  const dumps = withDumps(items, { paths: [...new Set([...sel.paths, ...extra.filter((p) => picked.has(p))])], excluded: sel.excluded });
   return {
-    paths: [...new Set([...sel.paths, ...extra.filter((p) => picked.has(p))])],
-    excluded: sel.excluded,
+    ...dumps,
     // an extra path that was deselected is forgotten: if it comes back, it counts as new
     known: [...items.map((i) => i.path), ...extra.filter((p) => picked.has(p))],
   };

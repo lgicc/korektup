@@ -16,6 +16,9 @@ export function scanLabel(s: Settings): string {
 export const retentionLabel = (s: Settings) =>
   t("labels.retention", { d: s.keepDaily, w: s.keepWeekly, m: s.keepMonthly, y: s.keepYearly });
 
+export const dumpRetentionLabel = (s: Settings) =>
+  t("labels.dumpRetention", { h: s.dumpKeepHourly, d: s.dumpKeepDaily });
+
 export const settingsSummary = (s = S()) =>
   t("labels.settingsSummary", { time: clock(s.backupTime), retention: retentionLabel(s), scan: scanLabel(s) });
 

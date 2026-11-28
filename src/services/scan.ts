@@ -402,6 +402,27 @@ export function selectionToPaths(items: ScanItem[], isChecked: (it: ScanItem) =>
   return { paths: [...paths], excluded };
 }
 
+export const isDumpItem = (i: ScanItem) => i.root === P.dumpsDir;
+
+/**
+ * Coolify's database dumps follow their instance: a dump folder is backed up exactly when something
+ * else of the same resource (its volume, its config folder) is. They are not chosen by hand.
+ */
+export function withDumps(items: ScanItem[], sel: { paths: string[]; excluded: string[] }): { paths: string[]; excluded: string[] } {
+  const dumps = items.filter(isDumpItem);
+  if (!dumps.length) return sel;
+  const dumpPaths = new Set(dumps.map((d) => d.path));
+  const paths = sel.paths.filter((p) => p !== P.dumpsDir);
+  const excluded = sel.excluded.filter((p) => !dumpPaths.has(p));
+  const roots = new Set(paths);
+  const out = new Set(excluded);
+  const key = (i: ScanItem) => i.tree.join("\0");
+  const chosen = new Set(items.filter((i) => !isDumpItem(i) && covered(i.path, roots) && !covered(i.path, out)).map(key));
+  const wanted = dumps.filter((d) => chosen.has(key(d)));
+  if (!wanted.length) return { paths, excluded };
+  return { paths: [...paths, P.dumpsDir], excluded: [...excluded, ...dumps.filter((d) => !wanted.includes(d)).map((d) => d.path)] };
+}
+
 export const pathExcludes = (paths: string[], excluded: string[]) =>
   [...new Set(excluded)].filter((e) => paths.some((p) => e.startsWith(p.endsWith("/") ? p : p + "/"))).sort();
 

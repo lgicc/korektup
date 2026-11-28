@@ -132,7 +132,8 @@
       "off": "aus",
       "minor": "nur v{major}.x (empfohlen)",
       "all": "alle neuen Versionen"
-    }
+    },
+    "dumpRetention": "{h} stündlich · {d} täglich"
   },
   "services": {
     "restic": {
@@ -205,7 +206,8 @@
     },
     "tag": {
       "warn": "WARNUNG",
-      "error": "FEHLER"
+      "error": "FEHLER",
+      "notice": "HINWEIS"
     },
     "msg": {
       "aborted": "Backup abgebrochen",
@@ -218,7 +220,8 @@
       "hookFailed": "Das eigene Skript {name} ist fehlgeschlagen – es wurde kein Backup gemacht",
       "startFailed": "Container konnten nicht wieder gestartet werden: {names} – von Hand starten: docker start {names}",
       "restoreTooLong": "Eine Wiederherstellung läuft seit über einer Stunde – dieses Backup ist nicht gelaufen. Prüfen: ps aux | grep restic",
-      "checkFailed": "Die Integritätsprüfung hat Fehler im Repository gefunden – restic check von Hand ausführen und die Ausgabe ansehen"
+      "checkFailed": "Die Integritätsprüfung hat Fehler im Repository gefunden – restic check von Hand ausführen und die Ausgabe ansehen",
+      "dumpsUnreadable": "Die Backup-Zeiten von Coolify konnten nicht gelesen werden (seine Datenbank im Container coolify-db). Bis das wieder klappt, werden die Datenbank-Dumps nur mit dem nächtlichen Backup gesichert."
     },
     "phase": {
       "start": "Start",
@@ -278,18 +281,23 @@
       "imageSaveFailed": "Image {image} konnte nicht gesichert werden (docker save)",
       "imagesSaved": "Selbst gebaute Images gesichert: {n} neu oder geändert",
       "leftoverStarted": "Container gestartet, die ein abgebrochener Lauf gestoppt gelassen hatte: {names}",
-      "waitingForRestore": "Eine Wiederherstellung läuft – das Backup startet, sobald sie fertig ist"
+      "waitingForRestore": "Eine Wiederherstellung läuft – das Backup startet, sobald sie fertig ist",
+      "dumpsFound": "Coolify hat einen neuen Datenbank-Dump fertig, sichere {dir}"
     },
     "result": {
       "ok": "Backup erfolgreich",
       "warn": "Backup mit Warnungen abgeschlossen"
+    },
+    "dumps": {
+      "subject": "Dumps"
     }
   },
   "cron": {
     "changeVia": "Zeiten ändern mit: korektup → Einstellungen",
     "scan": "Nach neuen Ordnern/Volumes suchen und ins Backup aufnehmen",
     "backup": "Nächtliches Backup",
-    "upgrade": "Automatische Updates von korektup und/oder restic (abschalten unter: korektup → Einstellungen)"
+    "upgrade": "Automatische Updates von korektup und/oder restic (abschalten unter: korektup → Einstellungen)",
+    "dumps": "Datenbank-Dumps von Coolify sichern, sobald Coolify einen fertig hat (prüft alle 5 Minuten)"
   },
   "files": {
     "envUsage": "Für manuelle restic-Befehle: source {file} && restic snapshots"
@@ -735,7 +743,9 @@
       "keepWeekly": "Wöchentliche Snapshots",
       "keepMonthly": "Monatliche Snapshots",
       "keepYearly": "Jährliche Snapshots",
-      "value": "{n} behalten"
+      "value": "{n} behalten",
+      "dumpKeepHourly": "Dump-Snapshots stündlich",
+      "dumpKeepDaily": "Dump-Snapshots täglich"
     },
     "newFolders": {
       "auto": "automatisch aufnehmen",
@@ -866,6 +876,9 @@
       "env": "Umgebung: KOREKTUP_HOOK, KOREKTUP_STATUS (ok/warn/fail), KOREKTUP_SNAPSHOT",
       "create": "{names} als leere Vorlagen anlegen?",
       "created": "{file} angelegt – mit eigenen Befehlen füllen"
+    },
+    "dumps": {
+      "keepNone": "Behalte mindestens einen stündlichen oder täglichen Dump-Snapshot."
     }
   },
   "help": {
@@ -1277,7 +1290,8 @@
       "startFailed": "Konnten nicht wieder gestartet werden: {names} – von Hand starten:"
     },
     "waitingForBackup": "Ein Backup läuft – die Wiederherstellung startet, sobald es fertig ist …",
-    "backupTooLong": "Das laufende Backup ist nicht innerhalb von 6 Stunden fertig geworden – nichts wurde wiederhergestellt."
+    "backupTooLong": "Das laufende Backup ist nicht innerhalb von 6 Stunden fertig geworden – nichts wurde wiederhergestellt.",
+    "dumpsOnly": "nur Dumps"
   },
   "version": {
     "loading": "Lade die veröffentlichten Versionen …",

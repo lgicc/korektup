@@ -24,6 +24,12 @@ export const P = {
   envFile: `${INSTALL_DIR}/restic.env`,
   smtp: `${INSTALL_DIR}/smtp.conf`,
   state: `${INSTALL_DIR}/state`,
+  /** Result of the last dump run, kept apart so it never hides a failed full backup. */
+  dumpState: `${INSTALL_DIR}/state-dumps`,
+  /** Finish time (epoch) of the newest Coolify dump that is in a snapshot. */
+  dumpsSeen: `${INSTALL_DIR}/dumps-seen`,
+  dumpsUnreadable: `${INSTALL_DIR}/dumps-unreadable`,
+  dumpsDir: "/data/coolify/backups",
   notes: `${INSTALL_DIR}/notes`,
   launcher: "/usr/local/sbin/korektup",
   sshDir: "/root/.ssh",

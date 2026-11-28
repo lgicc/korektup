@@ -1,8 +1,9 @@
 import { MARKER, P } from "../constants.ts";
 import type { Settings } from "../config/schema.ts";
-import { S } from "../config/store.ts";
+import { cfg, S } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
 import { shiftTime } from "../lib/format.ts";
+import { dumpsDir } from "./backup-script.ts";
 
 /**
  * When the automatic update runs: 40 min before the backup, so the nightly backup already runs
@@ -34,6 +35,8 @@ export function cronContent(): string {
     L.push(`# ${t("cron.upgrade")}`, `${m} ${h} * * * root umask 077; ${P.launcher} upgrade --auto >> ${P.log} 2>&1`, "");
   }
   L.push(`# ${t("cron.backup")}`, `${bm} ${bh} * * * root umask 077; ${P.script} >> ${P.log} 2>&1`, "");
+  // Cheap when nothing is new: backup.sh --dumps exits at once unless Coolify finished a dump.
+  if (dumpsDir(cfg.paths ?? [])) L.push(`# ${t("cron.dumps")}`, `*/5 * * * * root umask 077; ${P.script} --dumps >> ${P.log} 2>&1`, "");
   return L.join("\n");
 }
 

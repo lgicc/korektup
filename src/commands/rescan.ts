@@ -2,10 +2,12 @@ import { appendFileSync, existsSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { cfg, S, saveConfig } from "../config/store.ts";
 import { generateScript } from "../generators/backup-script.ts";
-import { ownScript } from "../generators/sync.ts";
+import { cronContent } from "../generators/cron.ts";
+import { ownCron, ownScript } from "../generators/sync.ts";
+import { readSafe } from "../lib/fsutil.ts";
 import { t } from "../i18n/index.ts";
 import { nowStr, sleep } from "../lib/format.ts";
-import { planRescan, removedWithApp, scanAll } from "../services/scan.ts";
+import { planRescan, removedWithApp, scanAll, withDumps } from "../services/scan.ts";
 import { writeFileAct } from "../system/fs.ts";
 import { setupLockHolder, updateRunning } from "../system/lock.ts";
 
@@ -40,6 +42,8 @@ export async function rescanCommand(): Promise<number> {
     notes.push(`+ ${t("rescan.addedNote", { path: f.path })}`);
   }
   for (const f of plan.skipped) say(`? ${t("rescan.skipped", { path: f.path })}`);
+  Object.assign(plan, withDumps(items, plan));
+  plan.changed ||= JSON.stringify([plan.paths, plan.excluded]) !== JSON.stringify([cfg.paths, cfg.excluded ?? []]);
   if (!plan.changed) { say(t("rescan.unchanged", { n: plan.paths.length })); return 0; }
   if (!plan.paths.length) { say(`${warn}: ${t("rescan.wouldBeEmpty")}`); return 1; }
   applyRescan(plan);
@@ -48,6 +52,8 @@ export async function rescanCommand(): Promise<number> {
     await writeFileAct(P.script, generateScript(plan.paths), 0o700, { quiet: true });
     say(t("rescan.scriptUpdated", { n: plan.paths.length }));
   }
+  // the dump check in cron depends on whether the paths include Coolify's dump folder
+  if (existsSync(P.cron) && ownCron() && readSafe(P.cron) !== cronContent()) await writeFileAct(P.cron, cronContent(), 0o644, { quiet: true });
   if (!DEV && notes.length) {
     try { appendFileSync(P.notes, notes.join("\n") + "\n", { mode: 0o600 }); } catch { /* not critical */ }
   }

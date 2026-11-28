@@ -132,7 +132,8 @@
       "off": "off",
       "minor": "only v{major}.x (recommended)",
       "all": "all new versions"
-    }
+    },
+    "dumpRetention": "{h} hourly · {d} daily"
   },
   "services": {
     "restic": {
@@ -205,7 +206,8 @@
     },
     "tag": {
       "warn": "WARNING",
-      "error": "ERROR"
+      "error": "ERROR",
+      "notice": "NOTICE"
     },
     "msg": {
       "aborted": "Backup aborted",
@@ -218,7 +220,8 @@
       "hookFailed": "The own script {name} failed – no backup was made",
       "startFailed": "Containers could not be started again: {names} – start them by hand: docker start {names}",
       "restoreTooLong": "A restore has been running for over an hour – this backup did not run. Check: ps aux | grep restic",
-      "checkFailed": "The integrity check found errors in the repository – run restic check by hand and look at the output"
+      "checkFailed": "The integrity check found errors in the repository – run restic check by hand and look at the output",
+      "dumpsUnreadable": "Coolify's backup times could not be read (its database in the container coolify-db). Until that works again, the database dumps are only backed up with the nightly full backup."
     },
     "phase": {
       "start": "Start",
@@ -278,18 +281,23 @@
       "imageSaveFailed": "Image {image} could not be saved (docker save)",
       "imagesSaved": "Self-built images saved: {n} new or changed",
       "leftoverStarted": "Started containers an interrupted run had left stopped: {names}",
-      "waitingForRestore": "A restore is running – the backup starts as soon as it has finished"
+      "waitingForRestore": "A restore is running – the backup starts as soon as it has finished",
+      "dumpsFound": "Coolify finished a new database dump, backing up {dir}"
     },
     "result": {
       "ok": "Backup successful",
       "warn": "Backup finished with warnings"
+    },
+    "dumps": {
+      "subject": "dumps"
     }
   },
   "cron": {
     "changeVia": "Change the times with: korektup → Settings",
     "scan": "Look for new folders/volumes and add them to the backup",
     "backup": "Nightly backup",
-    "upgrade": "Automatic updates of korektup and/or restic (switch off in: korektup → Settings)"
+    "upgrade": "Automatic updates of korektup and/or restic (switch off in: korektup → Settings)",
+    "dumps": "Back up Coolify's database dumps as soon as Coolify finished one (checks every 5 minutes)"
   },
   "files": {
     "envUsage": "For manual restic commands: source {file} && restic snapshots"
@@ -735,7 +743,9 @@
       "keepWeekly": "Weekly snapshots",
       "keepMonthly": "Monthly snapshots",
       "keepYearly": "Yearly snapshots",
-      "value": "keep {n}"
+      "value": "keep {n}",
+      "dumpKeepHourly": "Dump snapshots hourly",
+      "dumpKeepDaily": "Dump snapshots daily"
     },
     "newFolders": {
       "auto": "add automatically",
@@ -866,6 +876,9 @@
       "env": "Environment: KOREKTUP_HOOK, KOREKTUP_STATUS (ok/warn/fail), KOREKTUP_SNAPSHOT",
       "create": "Create {names} as empty templates?",
       "created": "Created {file} – edit it with your own commands"
+    },
+    "dumps": {
+      "keepNone": "Keep at least one hourly or daily dump snapshot."
     }
   },
   "help": {
@@ -1277,7 +1290,8 @@
       "startFailed": "Could not be started again: {names} – start them by hand:"
     },
     "waitingForBackup": "A backup is running – the restore starts as soon as it has finished …",
-    "backupTooLong": "The running backup did not finish within 6 hours – nothing was restored."
+    "backupTooLong": "The running backup did not finish within 6 hours – nothing was restored.",
+    "dumpsOnly": "dumps only"
   },
   "version": {
     "loading": "Loading the published versions …",

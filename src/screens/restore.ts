@@ -27,7 +27,7 @@ import { ask, CancelError, emit, log, StepError, task, withPage } from "../ui/pa
 import { checkboxWidget, confirm, input, pressEnter, select, selectWidget, type Opt } from "../ui/widgets/index.ts";
 
 /** `images` / `savedImages`: the snapshot carries P.images / P.imagesDir, which are kept out of `paths` (never restored over the live ones). */
-export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number; images?: boolean; savedImages?: boolean }
+export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number; images?: boolean; savedImages?: boolean; dumps?: boolean }
 export interface Entry { name: string; path: string; type: "dir" | "file" | "other"; size?: number }
 type Mode = "folder" | "overwrite" | "exact";
 
@@ -50,6 +50,7 @@ export function parseSnapshots(json: string): Snapshot[] {
       savedImages: paths.includes(P.imagesDir) || undefined,
       files: typeof summary.total_files_processed === "number" ? summary.total_files_processed : undefined,
       bytes: typeof summary.total_bytes_processed === "number" ? summary.total_bytes_processed : undefined,
+      dumps: (Array.isArray(x.tags) && x.tags.includes("coolify-dumps")) || undefined,
     });
   }
   return res.sort((a, b) => b.time - a.time);
@@ -152,7 +153,7 @@ async function chooseSnapshot(snaps: Snapshot[]): Promise<Snapshot> {
   return select(t("restore.whichSnapshot"), snaps.map((s, i) => ({
     label: `${fmtTime(s.time)}  ${c.gray(s.short)}`,
     value: s,
-    hint: [i === 0 ? t("restore.newest") : "", s.host, s.bytes ? fmtBytes(s.bytes) : "", t("restore.nPaths", { n: s.paths.length })].filter(Boolean).join(" · "),
+    hint: [i === 0 ? t("restore.newest") : "", s.dumps ? t("restore.dumpsOnly") : "", s.host, s.bytes ? fmtBytes(s.bytes) : "", t("restore.nPaths", { n: s.paths.length })].filter(Boolean).join(" · "),
   })));
 }
 
