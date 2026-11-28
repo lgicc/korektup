@@ -1,13 +1,10 @@
-/** Formatting of sizes, durations, times and dates. */
 import { t } from "../i18n/index.ts";
 
 export const pad2 = (n: number) => String(n).padStart(2, "0");
 export const octal = (m: number) => m.toString(8).padStart(4, "0");
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** File-name safe timestamp, e.g. 2026-11-27T03-00-00. */
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-/** Local time for logs: 2026-11-27 03:00:00. */
 export const nowStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
@@ -26,17 +23,14 @@ export function fmtDuration(sec: number): string {
   return `${Math.floor(sec / 3600)} h ${pad2(Math.floor((sec % 3600) / 60))} min`;
 }
 
-/** "03:00" → "03:00" (en) / "03:00 Uhr" (de). */
 export const clock = (time: string) => t("format.clock", { time });
 
-/** Shifts an HH:MM time by delta minutes (wraps around midnight). */
 export function shiftTime(time: string, delta: number): string {
   const [h, m] = time.split(":").map(Number) as [number, number];
   const x = (((h * 60 + m + delta) % 1440) + 1440) % 1440;
   return `${pad2(Math.floor(x / 60))}:${pad2(x % 60)}`;
 }
 
-/** Human-friendly relative time for an epoch (seconds): "just now", "today 03:00", … */
 export function relTime(epoch: number, now = new Date()): string {
   const d = new Date(epoch * 1000);
   const diff = (now.getTime() - d.getTime()) / 1000;
@@ -50,7 +44,6 @@ export function relTime(epoch: number, now = new Date()): string {
   return t("format.date", { day: pad2(d.getDate()), month: pad2(d.getMonth() + 1), time });
 }
 
-/** When an HH:MM daily job runs next: "today 18:30" / "tomorrow 03:00". */
 export function nextRun(time: string, now = new Date()): string {
   const [h, m] = time.split(":").map(Number) as [number, number];
   const at = new Date(now);

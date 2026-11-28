@@ -1,11 +1,3 @@
-/**
- * Editable list of short strings (e.g. exclude patterns).
- *
- *   ↑↓ select · enter edit · type to add · del remove · esc done
- *
- * Editing happens in place: the selected row turns into an input line. Emptying an entry and
- * pressing enter removes it. esc while browsing finishes and returns the (changed) list.
- */
 import { DEV } from "../../constants.ts";
 import { t } from "../../i18n/index.ts";
 import { c } from "../../lib/colors.ts";
@@ -17,11 +9,9 @@ import { LineEditor } from "./line.ts";
 export interface ListOpts {
   message: string;
   items: string[];
-  /** Label of the last row that adds an entry. */
   addLabel: string;
   placeholder?: string;
   hint?: string;
-  /** Error message for an invalid entry, or null. */
   validate?: (v: string) => string | null | undefined;
 }
 
@@ -78,7 +68,6 @@ export function listWidget(o: ListOpts): Widget<string[]> {
       if (editing) {
         if (k.name === "enter") { commit(); return; }
         if (k.name === "escape") { editing = null; error = ""; return; }
-        // DEV only: tab fills in the example.
         if (k.name === "tab") { if (DEV && o.placeholder && !editing.line.chars.length) editing.line.text = o.placeholder; return; }
         if (editing.line.key(k)) error = "";
         return;
@@ -96,7 +85,6 @@ export function listWidget(o: ListOpts): Widget<string[]> {
         case "escape": done(items); return;
         case "paste": startEdit(items.length, (k.ch ?? "").trim()); cursor = items.length; return;
       }
-      // Typing starts a new entry right away.
       if (k.ch && !k.ctrl && k.name !== "space") { cursor = items.length; startEdit(items.length, k.ch); }
     },
   };

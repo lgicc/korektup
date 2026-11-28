@@ -1,27 +1,16 @@
 /**
- * `korektup --retention-guard` – called by backup.sh before forget/prune (not for people).
- *
- * restic's retention thins out all snapshots of one host name together. If two servers back up
- * under the same name – a new server continued the old one's backups (recovery) while the old one
- * still runs, or two servers share a hostname – forget would treat both as one history and delete
- * one server's backups. Every snapshot therefore carries a machine tag (m-<hash of machine-id>);
- * if another machine has recently backed up under this server's name, retention is skipped.
- *
- * Exit code 2 + a message on stdout: skip retention. 0: go ahead (also when it cannot tell –
- * the guard must never stop the backup itself).
+ * Called by backup.sh before forget. If another machine (machine tag m-<hash>) recently backed up
+ * under this host name, forget would delete its snapshots too: exit 2 skips retention. Otherwise 0,
+ * also when unsure: the guard must never stop the backup.
  */
 import { TAG } from "../constants.ts";
 import { cfg, hostTag, machineTag, resticEnv, resticPath } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
 import { run } from "../system/process.ts";
 
-/** Activity of another machine only counts if it is this recent (an old server that ran once more and is gone for good no longer blocks retention). */
 export const GUARD_WINDOW = 7 * 86400;
 
-/**
- * The newest snapshot of another machine under this host name, made after `since` and within the
- * window – or null. Snapshots without a machine tag (made by older korektup versions) never count.
- */
+/** Snapshots without a machine tag (older korektup versions) never count. */
 export function foreignActivity(json: string, own: string, since: number, now = Math.floor(Date.now() / 1000)): { tag: string; time: number } | null {
   let arr: unknown;
   try { arr = JSON.parse(json); } catch { return null; }

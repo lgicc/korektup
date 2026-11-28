@@ -1,4 +1,3 @@
-/** Yes/no, single choice and "press enter" widgets. */
 import { t } from "../../i18n/index.ts";
 import { c } from "../../lib/colors.ts";
 import { pad, strip, vis } from "../../lib/text.ts";

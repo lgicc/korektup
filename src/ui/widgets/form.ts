@@ -8,15 +8,12 @@ export interface FormField {
   id: string;
   label: string;
   value: () => string;
-  /** ←/→ changes the value directly. */
   adjust?: (dir: 1 | -1) => void;
-  /** enter opens an input (returns the id) instead of calling adjust(1). */
   edit?: boolean;
   section?: string;
   paint?: Paint;
 }
 
-/** Form: ↑↓ pick a field, ←/→ change its value, enter edit/trigger. Resolves with the chosen field id. */
 export function formWidget(fields: FormField[], st: { cursor: number }, footer: () => string[]): Widget<string> {
   const labelW = Math.max(...fields.map((f) => vis(f.label))) + 2;
   return {

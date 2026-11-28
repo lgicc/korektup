@@ -1,10 +1,3 @@
-/**
- * Step 13 (optional) – run backup.sh once right now and show the result ("Back up now").
- *
- * While backup.sh runs it keeps /run/korektup.progress up to date (restic's progress). This step
- * shows it as a progress bar – for its own run, and also for a backup that is already running
- * (e.g. started by cron): then it only watches, esc returns and the backup keeps running.
- */
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { readBackupState, runningBackup, type BackupProgress } from "../config/backup-state.ts";
@@ -23,9 +16,7 @@ import { confirm } from "../ui/widgets/index.ts";
 import { backup } from "./state.ts";
 import { defineStep } from "./types.ts";
 
-/** Lines of the backup output worth showing afterwards (restic summary, warnings, result). */
 function interesting(): RegExp {
-  /** Fixed text before the first placeholder of a message. */
   const lead = (k: MessageKey) => escapeRe(template(k).split("{")[0]!.trim());
   const words = [
     escapeRe(t("script.tag.warn")), escapeRe(t("script.tag.error")),
@@ -34,12 +25,6 @@ function interesting(): RegExp {
   return new RegExp(`^(Files:|Added to the repository|processed |snapshot .* saved)|${words.join("|")}`);
 }
 
-/**
- * The progress of a running backup in a few lines (used here and in the menu):
- *   Backing up · 42.0 % · about 0:35 left · for 1 min 05 s
- *   ━━━━━━━━━━━━━━━━━━━━━━━━  1.200 GiB of 10.000 GiB · 120 of 1000 files
- *   /data/coolify/…/file.txt
- */
 export function progressLines(p: BackupProgress, w: number, now = Date.now()): string[] {
   const head = [c.accent(t(`progress.phase.${p.phase}` as const))];
   if (p.phase === "backup" && p.percent !== undefined) head.push(c.bold(`${p.percent.toFixed(1)} %`));
@@ -60,7 +45,6 @@ export function progressLines(p: BackupProgress, w: number, now = Date.now()): s
   return L;
 }
 
-/** DEV: a made-up run, so the progress bar can be seen without restic. */
 function* devProgress(): Generator<BackupProgress> {
   const start = Math.floor(Date.now() / 1000);
   const base = { pid: process.pid, start };
@@ -78,7 +62,6 @@ function* devProgress(): Generator<BackupProgress> {
   yield { ...base, phase: "finish" };
 }
 
-/** Shows a backup that is already running until it ends (true) or the user presses esc (false). */
 async function watch(): Promise<boolean> {
   log.info(t("progress.attach"));
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -96,7 +79,6 @@ async function watch(): Promise<boolean> {
   finally { if (timer) clearInterval(timer); animate(false); }
 }
 
-/** After a backup that was only watched: its result from the state file. */
 function reportState() {
   const st = readBackupState();
   backup.state = st;
@@ -116,7 +98,6 @@ export const testBackup = defineStep({
       : { state: "ready", note: t("steps.test.noSnapshot") };
   },
   async run(auto) {
-    // A backup is already running (cron or another session): show it instead of starting a second one.
     if (runningBackup()) {
       if (await watch()) reportState();
       else log.info(t("progress.keepsRunning"));
@@ -135,7 +116,6 @@ export const testBackup = defineStep({
         let i = 0;
         for (const p of devProgress()) {
           tc.extra(progressLines(p, logWidth() - 4));
-          // The output lines appear where the real run prints them: start, after the backup, at the end.
           if (p.phase === "backup" && i === 0) { tc.detail(out[0]!); lines.push(out[i++]!); }
           if (p.phase === "retention") while (i < 5) { tc.detail(out[i]!); lines.push(out[i++]!); }
           await sleep(p.phase === "backup" ? 250 : 600);

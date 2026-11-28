@@ -1,6 +1,6 @@
 {
   "name": "korektup",
-  "version": "2.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Interactive TUI that sets up encrypted restic backups of a Coolify server to a Hetzner Storage Box",
@@ -11,6 +11,8 @@
     "build": "bun run typecheck && bun test && bun run build:x64 && bun run build:arm64",
     "build:x64": "bun build src/main.ts --compile --minify --target=bun-linux-x64-baseline --outfile dist/korektup-linux-x64",
     "build:arm64": "bun build src/main.ts --compile --minify --target=bun-linux-arm64 --outfile dist/korektup-linux-arm64",
+    "release": "bun scripts/release.mjs",
+    "generate:release-key": "bun scripts/generate-release-key.ts",
     "build:local": "bun build src/main.ts --compile --outfile dist/korektup-local"
   },
   "devDependencies": {

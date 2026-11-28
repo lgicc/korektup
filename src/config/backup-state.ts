@@ -1,4 +1,3 @@
-/** Result of the last backup run, written by backup.sh into /opt/korektup/state. */
 import { P } from "../constants.ts";
 import { readSafe } from "../lib/fsutil.ts";
 import { clean } from "../lib/text.ts";
@@ -26,27 +25,20 @@ export function parseState(text: string): BackupState | null {
 
 export const readBackupState = () => parseState(readSafe(P.state));
 
-// ── Live progress of a running backup (/run/korektup.progress) ──────────────────────────────────
-
-/** "update"/"restore": the backup waits for a running update or restore to finish; "prepare": pre-backup script and stopping containers. */
 export type BackupPhase = "update" | "restore" | "paths" | "prepare" | "backup" | "retention" | "check" | "finish";
 const PHASES: BackupPhase[] = ["update", "restore", "paths", "prepare", "backup", "retention", "check", "finish"];
 
 export interface BackupProgress {
   pid: number;
-  /** epoch seconds */
   start: number;
   phase: BackupPhase;
-  /** 0–100, only once restic knows the total size */
   percent?: number;
-  /** "0:35" */
   eta?: string;
   files?: number;
   bytes?: string;
   totalFiles?: number;
   totalBytes?: string;
   errors?: number;
-  /** A file restic is reading right now. */
   file?: string;
 }
 
@@ -57,7 +49,6 @@ export interface BackupProgress {
  */
 const RE_STATUS = /^\[[\d:]+\]\s+(?:([\d.]+)%\s+)?(\d+) files,? ([\d.]+ [KMGTPE]?i?B)(?:, total (\d+) files ([\d.]+ [KMGTPE]?i?B))?, (\d+) errors?(?: ETA (\S+))?/;
 
-/** "306.517 MiB" → bytes (restic's binary units), null if unreadable. */
 function sizeBytes(s: string): number | null {
   const m = /^([\d.]+) ([KMGTPE]?)i?B$/.exec(s);
   if (!m) return null;
@@ -94,7 +85,6 @@ export function parseProgress(text: string): BackupProgress | null {
   return p;
 }
 
-/** The backup running right now (cron or manual), or null. A file left over after a crash is ignored. */
 export function runningBackup(): BackupProgress | null {
   const p = parseProgress(readSafe(P.progress));
   return p && pidAlive(p.pid) ? p : null;

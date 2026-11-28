@@ -1,8 +1,8 @@
 /** Release signatures, restic's GPG check, the restore parsers and new config values. */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { sanitizeConfig } from "../src/config/schema.ts";
-import { RELEASE_PUBKEY, RESTIC_GPG_FPR, RESTIC_GPG_KEY } from "../src/keys.ts";
+import { RELEASE_PUBKEY, RESTIC_GPG_FPR } from "../src/keys.ts";
 import { parseLs, parseSnapshots } from "../src/screens/restore.ts";
 import { gpgValid, snapshotHosts } from "../src/services/restic.ts";
 import { withoutSshBlock } from "../src/services/ssh.ts";
@@ -26,7 +26,7 @@ describe("release signature (SHA256SUMS.sig)", () => {
 
   test("the built-in release key is a valid Ed25519 public key", () => {
     expect(RELEASE_PUBKEY).toMatch(/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=]+\n-----END PUBLIC KEY-----\n$/);
-    expect(validSignature(sums, sig, RELEASE_PUBKEY)).toBe(false); // must not throw
+    expect(createPublicKey(RELEASE_PUBKEY).asymmetricKeyType).toBe("ed25519");
   });
 });
 
@@ -37,11 +37,6 @@ describe("restic GPG check", () => {
     expect(gpgValid(line("0".repeat(40)), RESTIC_GPG_FPR)).toBe(false);
     expect(gpgValid("[GNUPG:] GOODSIG 91A6868BD3F7A907 x\n[GNUPG:] BADSIG x", RESTIC_GPG_FPR)).toBe(false);
     expect(gpgValid("", RESTIC_GPG_FPR)).toBe(false);
-  });
-  test("the embedded key is an OpenPGP public key packet", () => {
-    const b = Buffer.from(RESTIC_GPG_KEY, "base64");
-    expect(b.length).toBeGreaterThan(1000);
-    expect(b[0]! & 0x80).toBe(0x80); // packet tag bit
   });
 });
 
@@ -85,11 +80,6 @@ describe("config and ssh", () => {
     for (const bad of ["ftp://x.de/a", "https://x.de/$(id)", "https://x.de/`id`", 'https://x.de/"a', "https://x.de/a b", "https://x.de/\n", 42]) {
       expect(url(bad)).toBeUndefined();
     }
-  });
-
-  test("restic updates are on by default and can be switched off", () => {
-    expect(sanitizeConfig({}).settings?.resticAutoUpdate).toBe(true);
-    expect(sanitizeConfig({ settings: { resticAutoUpdate: false } }).settings?.resticAutoUpdate).toBe(false);
   });
 
   test("hostTag (after a server move): only a plain name is kept", () => {

@@ -1,5 +1,3 @@
-/** Turns raw terminal input into key events. */
-
 export interface Key { name: string; ch?: string; ctrl?: boolean }
 
 const SEQ: [string, string][] = [
@@ -13,7 +11,6 @@ const SEQ: [string, string][] = [
 const PASTE_START = "\x1b[200~";
 const PASTE_END = "\x1b[201~";
 
-/** Splits terminal input into keys; understands bracketed paste (also across chunks). */
 export class KeyParser {
   private paste: string | null = null;
 

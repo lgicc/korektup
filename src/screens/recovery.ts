@@ -1,11 +1,3 @@
-/**
- * Recovery info (Settings → Recovery info, and the hint at the end of the setup): everything that
- * is needed to get the backups back when this server is gone – and that therefore must be kept
- * somewhere else (password manager, printed).
- *
- *   Storage Box access · repository · repository password · the name the backups are kept under
- *   + the steps for a new server, and the restic command for any other machine
- */
 import { HOST_SAFE, HOSTNAME, REPO } from "../constants.ts";
 import { repoPathLabel } from "../config/labels.ts";
 import { REPO_HOME } from "../config/schema.ts";
@@ -17,13 +9,11 @@ import { storedPassword } from "../steps/password.ts";
 import { ask, log, withPage, type Widget } from "../ui/page.ts";
 import { box, out } from "../ui/screen.ts";
 
-/** restic's URL form (needed for the port) – usable on any machine, without korektup's SSH config. */
 export function resticUrl(o: { user?: string; host?: string; port?: number; repoPath?: string } = cfg): string {
   const path = !o.repoPath || o.repoPath === REPO_HOME ? "." : o.repoPath;
   return `sftp://${o.user ?? "?"}@${o.host ?? "?"}:${o.port ?? 23}/${path}`;
 }
 
-/** The recovery sheet as plain text lines (also what is copied). */
 export function recoverySheet(pw: string, date = new Date()): string[] {
   const rows: [string, string][] = [
     [t("recovery.box"), t("recovery.boxValue", { user: cfg.user ?? "?", host: cfg.host ?? "?", port: cfg.port ?? 23 })],
@@ -51,7 +41,6 @@ export function recoverySheet(pw: string, date = new Date()): string[] {
   ];
 }
 
-/** Shows the sheet only while it is open; c copies it (OSC 52) – like the password display. */
 function sheetWidget(lines: string[]): Widget<void> {
   let copied = false;
   return {
@@ -72,12 +61,10 @@ function sheetWidget(lines: string[]): Widget<void> {
   };
 }
 
-/** Shows the recovery info on the current page. */
 export async function showRecovery(): Promise<void> {
   const pw = storedPassword();
   if (!cfg.host || !pw) { log.warn(t("recovery.notSetUp")); return; }
   await ask(sheetWidget(recoverySheet(pw)));
 }
 
-/** Settings → Recovery info, on its own page. */
 export const recoveryScreen = () => withPage(t("recovery.title"), showRecovery);

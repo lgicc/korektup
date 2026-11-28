@@ -1,4 +1,3 @@
-/** Step 2 – Storage Box host, user, port and repository path. */
 import { P } from "../constants.ts";
 import { repoPathLabel } from "../config/labels.ts";
 import { RE_HOST, RE_REPO, RE_USER, REPO_HOME } from "../config/schema.ts";
@@ -16,7 +15,6 @@ export interface Creds { host: string; user: string; port: number; repoPath: str
 
 const validPort = (v: string) => (/^\d+$/.test(v) && +v > 0 && +v < 65536 ? null : t("validate.port"));
 
-/** Asks for the Storage Box access. Defaults: `prev`, then the config, then the SSH config. */
 export async function askCreds(prev: Partial<Creds> = cfg): Promise<Creds> {
   const b = sshBlock() ?? {};
   const host = (await input({
@@ -34,8 +32,6 @@ export async function askCreds(prev: Partial<Creds> = cfg): Promise<Creds> {
     hint: t("steps.creds.portHint"),
     validate: validPort,
   }));
-  // Sub-account (u123456-sub1): usually one per server, so the repository goes straight into its
-  // home – empty input. Main account: a folder by default. "." always means the home.
   const isSub = /-sub\d+$/i.test(user);
   const def = prev.repoPath === REPO_HOME ? undefined : prev.repoPath ?? (isSub ? undefined : "restic-coolify");
   const raw = await input({

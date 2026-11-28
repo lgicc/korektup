@@ -1,4 +1,3 @@
-/** SSH config handling, Storage Box host key verification and key login test. */
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { DEV, HETZNER_FINGERPRINTS, HETZNER_FP_URL, MARKER, P, SSH_ALIAS } from "../constants.ts";
 import { cfg } from "../config/store.ts";
@@ -13,7 +12,6 @@ import { CancelError, emit, log, StepError, task } from "../ui/page.ts";
 import { record } from "../system/session.ts";
 import { confirm } from "../ui/widgets/index.ts";
 
-/** Options of the `Host storagebox` block (lower-case keys), or null if there is none. */
 export function sshBlock(text = readSafe(P.sshConfig)): Record<string, string> | null {
   if (!text) return null;
   let inBlock = false;
@@ -53,7 +51,6 @@ export function buildSshBlock(): string {
 
 export const SSH_ALIVE_MAX = 5;
 
-/** The "Host storagebox" block exists and was written by korektup (so it may be rewritten). */
 export function ownSshBlock(text = readSafe(P.sshConfig)): boolean {
   let inBlock = false;
   for (const raw of text.split("\n")) {
@@ -64,7 +61,6 @@ export function ownSshBlock(text = readSafe(P.sshConfig)): boolean {
   return false;
 }
 
-/** The SSH config without the "Host storagebox" block (everything else stays as it is). */
 export function withoutSshBlock(old: string): string {
   const kept: string[] = [];
   let skip = false;
@@ -77,7 +73,6 @@ export function withoutSshBlock(old: string): string {
   return rest ? rest + "\n" : "";
 }
 
-/** Removes an existing "Host storagebox" block and inserts the new one before the first Host/Match. */
 export function mergeSshConfig(old: string, block: string): string {
   const rest = withoutSshBlock(old).trim();
   if (!rest) return block + "\n";
@@ -96,7 +91,6 @@ async function hostKeyKnown(): Promise<boolean> {
   return r.code === 0 && r.out.trim() !== "";
 }
 
-/** Parses the output of `ssh-keygen -lf -` into fingerprints. */
 export function parseFingerprints(text: string): { fp: string; type: string }[] {
   const res: { fp: string; type: string }[] = [];
   for (const line of text.split("\n")) {
@@ -144,7 +138,6 @@ export async function ensureHostKey() {
   record(t("services.ssh.recordHostKey", { host: cfg.host! }));
 }
 
-/** true if a non-interactive login with the key works. */
 export async function sshWorks(): Promise<boolean> {
   if (!cfg.host || !cfg.user || !existsSync(P.sshKey) || !which("ssh")) return false;
   const r = await run("ssh", [
@@ -156,11 +149,8 @@ export async function sshWorks(): Promise<boolean> {
 }
 
 /**
- * Removes korektup's public key from .ssh/authorized_keys on the Storage Box (via sftp, which every
- * Storage Box supports). Other keys stay. "absent": the key was not (or no longer) there.
- *
- * The new file is uploaded under a temporary name first and only then renamed over the old one, so
- * an interrupted upload can never leave a truncated authorized_keys that locks out the other keys.
+ * Uploaded under a temporary name and renamed over authorized_keys, so an interrupted upload
+ * never leaves a truncated file that locks out the other keys.
  */
 export async function removeRemoteKey(pub: string): Promise<"removed" | "absent"> {
   const body = pub.trim().split(/\s+/)[1];
@@ -178,7 +168,6 @@ export async function removeRemoteKey(pub: string): Promise<"removed" | "absent"
     const kept = lines.filter((l) => !l.split(/\s+/).includes(body));
     if (kept.length === lines.length) return "absent";
     writeFileSync(local, kept.join("\n"), { mode: 0o600 });
-    // "-" = ignore an error (no leftover from an earlier attempt).
     must(await sftp(`-rm ${tmp}\nput ${local} ${tmp}\n`), `sftp put ${tmp}`);
     // OpenSSH's sftp renames atomically over an existing file (posix-rename). A server without that
     // extension refuses to overwrite – then the old file is removed right before the rename.
@@ -191,11 +180,8 @@ export async function removeRemoteKey(pub: string): Promise<"removed" | "absent"
   }
 }
 
-// ── Disk space of the Storage Box ───────────────────────────────────────────────────────────────
-
 export interface BoxSpace { at: number; size: string; used: string; avail: string; percent: number }
 
-/** The last line of `df -h` on the Storage Box ("u123 1.0T 120G 904G 12% /home"), or null. */
 export function parseDf(out: string): Omit<BoxSpace, "at"> | null {
   const last = out.trim().split("\n").pop() ?? "";
   const f = last.trim().split(/\s+/);
@@ -204,7 +190,6 @@ export function parseDf(out: string): Omit<BoxSpace, "at"> | null {
   return { size: f[1]!, used: f[2]!, avail: f[3]!, percent: Number(f[4]!.slice(0, -1)) };
 }
 
-/** Stored by backup.sh and by refreshBoxSpace(): "<epoch> <size> <used> <avail> <use%>". */
 export function readBoxSpace(text = readSafe(P.space)): BoxSpace | null {
   const [at, ...rest] = text.trim().split(/\s+/);
   const p = parseDf(`x ${rest.join(" ")}`);
@@ -214,13 +199,11 @@ export function readBoxSpace(text = readSafe(P.space)): BoxSpace | null {
 
 let lastSpace: BoxSpace | null = null;
 
-/** The newest known disk space: from this run, else what backup.sh / an earlier run stored. */
 export const boxSpace = (): BoxSpace | null => {
   const stored = readBoxSpace();
   return lastSpace && (!stored || lastSpace.at >= stored.at) ? lastSpace : stored;
 };
 
-/** Asks the Storage Box (ssh … df -h) and stores the answer. Null if it cannot be reached. */
 export async function refreshBoxSpace(): Promise<BoxSpace | null> {
   if (DEV) return (lastSpace = { at: Math.floor(Date.now() / 1000), size: "1.0T", used: "184G", avail: "840G", percent: 18 });
   if (!cfg.host || !existsSync(P.sshKey) || !which("ssh")) return null;

@@ -7,9 +7,7 @@ import { box } from "../screen.ts";
 
 export interface CItem<T> {
   label: string; value: T; hint?: string; badge?: string; checked: boolean; size?: number;
-  /** One group level (flat list) … */
   group?: string;
-  /** … or nested groups from the outside in, e.g. ["shop", "production", "api · App"]. */
   tree?: string[];
 }
 
@@ -20,11 +18,6 @@ type Row<T> =
 const pathOf = <T,>(it: CItem<T>) => it.tree ?? (it.group ? [it.group] : []);
 const keyOf = (path: string[], depth: number) => path.slice(0, depth + 1).join("\u0000");
 
-/**
- * Checkbox list with nested groups, search, scrolling and sizes (filled in in the background).
- * A group row toggles everything in it (◉ all · ◐ some · ○ none) and folds with ← →.
- * Groups at depth ≥ `collapseDepth` start folded.
- */
 export function checkboxWidget<T>(message: string, items: CItem<T>[], o: { status?: () => string; collapseDepth?: number } = {}): Widget<T[]> {
   let query = "";
   let cur = 0;
@@ -33,7 +26,6 @@ export function checkboxWidget<T>(message: string, items: CItem<T>[], o: { statu
     !query || `${it.label} ${it.hint ?? ""} ${pathOf(it).join(" ")} ${String(it.value)}`.toLowerCase().includes(query.toLowerCase());
   const labelW = Math.min(44, Math.max(12, ...items.map((i) => vis(i.label) + pathOf(i).length * 2)));
 
-  // everything below each group key, and the initially folded groups
   const members = new Map<string, CItem<T>[]>();
   const collapsed = new Set<string>();
   for (const it of items) {

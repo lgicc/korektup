@@ -1,4 +1,3 @@
-/** Step 11 – write backup.sh (and restic.env). */
 import { existsSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { retentionLabel } from "../config/labels.ts";

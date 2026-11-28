@@ -1,5 +1,3 @@
-/** Terminal colours. Only active when a real terminal is attached (never in cron logs or pipes). */
-
 export const COLOR = !process.env.NO_COLOR && !!process.stdout.isTTY && process.env.TERM !== "dumb";
 // COLORTERM is usually not forwarded over SSH, so 256 colours are the safe default.
 const TRUECOLOR = /truecolor|24bit/i.test(process.env.COLORTERM ?? "");
@@ -23,5 +21,4 @@ export const c = {
   inverse: sgr("7", "27"),
 };
 
-/** Identity paint, for "no colour". */
 export const plain: Paint = (s) => String(s);

@@ -1,10 +1,3 @@
-/**
- * Settings → Version: install another published version of korektup – a newer one, or an older
- * one if a new version causes trouble. The only way korektup ever goes back to an older version on
- * purpose (an update that cannot be finished is rolled back on its own).
- *
- * Like every update it waits for a running backup, and backups wait for it.
- */
 import { DEV, REPO, VERSION } from "../constants.ts";
 import { installVersion, UpgradeError } from "../commands/upgrade.ts";
 import { t } from "../i18n/index.ts";
@@ -14,15 +7,14 @@ import { listReleases, type ReleaseInfo } from "../system/net.ts";
 import { log, task } from "../ui/page.ts";
 import { confirm, pressEnter, select } from "../ui/widgets/index.ts";
 
-/** Example releases for DEV mode (the simulation never asks GitHub here). */
+const [vMajor, vMinor] = VERSION.split(".").map(Number) as [number, number];
+const DEV_NEWER = `${vMajor}.${vMinor + 1}.0`;
+const DEV_OLDER = "0.0.1"; // tests/wizard.test.ts expects this one
 const devReleases = (): ReleaseInfo[] => [
-  { version: "2.1.0", date: "2026-12-01" }, { version: VERSION, date: "2026-11-27" }, { version: "1.9.2", date: "2026-10-14" },
+  { version: DEV_NEWER, date: "2026-12-01" }, { version: VERSION, date: "2026-11-27" }, { version: DEV_OLDER, date: "2026-10-14" },
 ];
 
-/**
- * Lets the user pick a version and installs it. Returns true if another version was installed –
- * then this (old) process should end, so the next start runs the installed one.
- */
+/** true if another version was installed: then this old process should exit. */
 export async function chooseVersion(): Promise<boolean> {
   const list = DEV ? devReleases() : await task(t("version.loading"), () => listReleases(REPO), { transient: true });
   if (!list?.length) { log.warn(t("version.noList")); return false; }

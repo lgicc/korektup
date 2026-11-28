@@ -1,4 +1,3 @@
-/** Step 4 – the `Host storagebox` entry in /root/.ssh/config. */
 import { P, SSH_ALIAS } from "../constants.ts";
 import { cfg } from "../config/store.ts";
 import { t } from "../i18n/index.ts";

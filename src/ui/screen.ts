@@ -1,7 +1,3 @@
-/**
- * Full-screen rendering: a stack of views, flicker-free redraws (only changed lines), raw input,
- * resize handling, and the building blocks every screen uses (box, header, windowing).
- */
 import { DEV, HOSTNAME, USERNAME, VERSION } from "../constants.ts";
 import { t } from "../i18n/index.ts";
 import { c, type Paint } from "../lib/colors.ts";
@@ -10,7 +6,6 @@ import { KeyParser, type Key } from "./keys.ts";
 
 export const out = process.stdout;
 export const TTY = !!out.isTTY && !!process.stdin.isTTY;
-/** Usable width (one column margin on the right so a line never wraps). */
 export const cols = () => Math.max(40, (out.columns || 100) - 1);
 export const rows = () => Math.max(8, out.rows || 30);
 
@@ -27,7 +22,6 @@ const keyParser = new KeyParser();
 const FRAMES = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"];
 export const spinFrame = () => FRAMES[Math.floor(Date.now() / 90) % FRAMES.length]!;
 
-/** Redraws only changed lines (absolute positioning, synchronized output). */
 function draw() {
   if (!ui.active || ui.suspended) return;
   const view = viewStack[viewStack.length - 1];
@@ -47,14 +41,12 @@ function draw() {
   if (buf) out.write(`\x1b[?2026h${buf}\x1b[?2026l`);
 }
 
-/** Schedules a redraw on the next tick (coalesces many updates into one frame). */
 export function invalidate() {
   if (!ui.active || drawQueued) return;
   drawQueued = true;
   setImmediate(() => { drawQueued = false; draw(); });
 }
 
-/** Registers/unregisters an animation (spinner); while one is registered the screen redraws regularly. */
 export function animate(on: boolean) {
   animCount = Math.max(0, animCount + (on ? 1 : -1));
   if (animCount > 0 && !animTimer) animTimer = setInterval(draw, 90);
@@ -98,7 +90,6 @@ export function uiStop() {
   out.write(TERM_LEAVE);
 }
 
-/** Leaves full screen so an external program (ssh password prompt) can use the terminal. */
 export function uiSuspend() {
   if (!ui.active || ui.suspended) return;
   ui.suspended = true;
@@ -118,13 +109,9 @@ export function uiResume() {
 }
 
 const exitHooks: (() => void)[] = [];
-/**
- * Registers cleanup that must run on every way out (normal exit, ctrl+c, crash) – e.g. killing
- * child processes or releasing the setup lock. Hooks must be idempotent.
- */
+/** Hooks run on every way out (exit, ctrl+c, crash) and must be idempotent. */
 export const onExit = (fn: () => void) => { exitHooks.push(fn); };
 
-/** Restores the terminal no matter what state the UI is in, then runs the exit hooks. */
 export function uiReset() {
   ui.suspended = false;
   uiStop();
@@ -160,7 +147,6 @@ export function progressBar(done: number, total: number, width = 24): string {
   return c.accent("━".repeat(f)) + c.faint("━".repeat(width - f));
 }
 
-/** Cuts a too-long list of lines so that the focused line stays visible. */
 export function windowAround(lines: string[], focus: number, maxH: number, marks = false): string[] {
   if (lines.length <= maxH) return lines;
   const top = Math.max(0, Math.min(focus - Math.floor(maxH / 2), lines.length - maxH));

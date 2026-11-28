@@ -1,9 +1,6 @@
 /**
- * `korektup uninstall` (also: Settings → Uninstall) – removes everything korektup put on this
- * server. The backups on the Storage Box are never touched.
- *
- * Order matters: first the schedule (no new backup starts), then the key on the Storage Box
- * (needs the local key), then the local files.
+ * Never touches the backups on the Storage Box. Order matters: schedule first, then the key on
+ * the Storage Box (needs the local key), then the local files.
  */
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import path from "node:path";
@@ -23,14 +20,12 @@ import { record } from "../system/session.ts";
 import { CancelError, emit, log, task, withPage } from "../ui/page.ts";
 import { confirm, input, pressEnter } from "../ui/widgets/index.ts";
 
-/** Files next to `file` named `<name>.bak-…` (korektup's own backup copies, e.g. of the password). */
 function backupCopies(file: string): string[] {
   const dir = path.posix.dirname(file);
   const base = path.posix.basename(file) + ".bak-";
   try { return readdirSync(dir).filter((f) => f.startsWith(base)).map((f) => `${dir}/${f}`); } catch { return []; }
 }
 
-/** Rotated logs: korektup.log.1, korektup.log.2.gz, … */
 function rotatedLogs(): string[] {
   const dir = path.posix.dirname(P.log);
   const base = path.posix.basename(P.log) + ".";
@@ -39,7 +34,6 @@ function rotatedLogs(): string[] {
 
 const RESTIC_CACHE = "/root/.cache/restic";
 
-/** Everything that is removed, in this order (only what exists). */
 export function uninstallTargets(o: { restic: boolean }): string[] {
   const list = [
     P.cron, P.logrotate, P.launcher,
@@ -54,7 +48,6 @@ export function uninstallTargets(o: { restic: boolean }): string[] {
   return DEV ? list : list.filter((f) => existsSync(f));
 }
 
-/** Removes the Host storagebox block from /root/.ssh/config (everything else stays). */
 async function cleanSshConfig() {
   const old = readSafe(P.sshConfig);
   if (!old) return;
@@ -65,7 +58,6 @@ async function cleanSshConfig() {
   log.ok(t("uninstall.sshConfig", { alias: SSH_ALIAS, file: P.sshConfig }));
 }
 
-/** Removes the Storage Box host key from known_hosts. */
 async function cleanKnownHosts() {
   if (!cfg.host || !existsSync(P.knownHosts) || !which("ssh-keygen")) return;
   const target = cfg.port === 22 ? cfg.host : `[${cfg.host}]:${cfg.port}`;
@@ -76,10 +68,6 @@ async function cleanKnownHosts() {
   }
 }
 
-/**
- * The interactive uninstall on its own page. Returns true if korektup was removed (the caller
- * then exits), false if the user cancelled.
- */
 export async function uninstallScreen(): Promise<boolean> {
   return withPage(t("uninstall.title"), async () => {
     if (runningBackup()) {
@@ -98,7 +86,6 @@ export async function uninstallScreen(): Promise<boolean> {
       log.ok(t("uninstall.backupsStay"));
       emit("");
 
-      // Without the password the backups on the Storage Box cannot be read any more – by anyone.
       const pw = storedPassword();
       if (pw) {
         log.warn(t("uninstall.passwordWarning"));
@@ -117,10 +104,8 @@ export async function uninstallScreen(): Promise<boolean> {
 
       emit("");
       audit("uninstall started");
-      // 1. no new backup, scan or update starts
       for (const f of [P.cron, P.logrotate]) if (DEV || existsSync(f)) await removeAct(f);
       log.ok(t("uninstall.scheduleRemoved"));
-      // 2. the key on the Storage Box – needs the local key, so before it is deleted
       if (remote) {
         try {
           const r = await task(t("uninstall.removingRemoteKey", { host: cfg.host! }), () => removeRemoteKey(readSafe(`${P.sshKey}.pub`) || "x dev"));
@@ -129,10 +114,8 @@ export async function uninstallScreen(): Promise<boolean> {
           log.warn(t("uninstall.remoteKeyFailed", { error: (e as Error).message }));
         }
       }
-      // 3. SSH config entry and host key
       await cleanSshConfig();
       await cleanKnownHosts();
-      // 4. all local files (the setup lock is released first, its file lives in /run)
       releaseSetupLock();
       for (const f of uninstallTargets({ restic })) {
         if (f === P.cron || f === P.logrotate) continue;

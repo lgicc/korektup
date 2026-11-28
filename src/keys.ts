@@ -3,10 +3,10 @@
  *
  * RELEASE_PUBKEY: Ed25519 key that signs the SHA256SUMS of every korektup release
  *   (SHA256SUMS.sig). The private key never goes to GitHub: the release workflow only creates a
- *   draft, the maintainer signs it offline with scripts/sign-release.sh, which also publishes it.
+ *   draft, the maintainer signs it offline with scripts/sign-release.mjs, which also publishes it.
  *   `korektup upgrade` only installs a release whose checksums carry a valid signature, so a
  *   compromised GitHub account or CI alone cannot push code onto the servers.
- *   New key: scripts/new-release-key.sh
+ *   New key: npm run generate:release-key
  * RESTIC_GPG_*: the key restic signs its releases with (Alexander Neumann, see restic.net),
  *   exported with `gpg --export --export-options export-minimal`, base64.
  */

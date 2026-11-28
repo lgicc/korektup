@@ -1,8 +1,3 @@
-/**
- * A work page: scrollable history, an optional spinner and an optional active input widget.
- * Also home of the logging helpers (`log.ok`, `log.warn`, …), `task()` (spinner around async
- * work) and `ask()` (show a widget and await its result).
- */
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { clean, strip, wrap } from "../lib/text.ts";
@@ -10,15 +5,11 @@ import type { Key } from "./keys.ts";
 import { animate, appHeader, cols, invalidate, popView, pushView, rows, spinFrame, TTY, ui, type View } from "./screen.ts";
 
 export interface Widget<T> {
-  /** Renders the widget with width w and at most maxH lines. */
   render(w: number, maxH: number): string[];
   key(k: Key, done: (v: T) => void, cancel: () => void): void;
   hints: string;
-  /** Line that stays in the history after the widget is done. */
   summary?: (v: T) => string | undefined;
-  /** true if the widget uses PgUp/PgDn itself. */
   paging?: boolean;
-  /** Called once when the widget is shown – lets it finish by itself (e.g. when a backup ends). */
   attach?: (done: (v: T) => void, cancel: () => void) => void;
 }
 
@@ -77,11 +68,9 @@ export class Page implements View {
 }
 
 let currentPage: Page | null = null;
-/** Progress shown on the dashboard while no page is open. */
 export const busy: { spinner: Spinner | null } = { spinner: null };
 
 export const hasPageContent = () => !!currentPage?.lines.length;
-/** The page on screen right now (the tests drive widgets through it). */
 export const activePage = (): Page | null => currentPage;
 
 export async function withPage<T>(title: string, fn: (page: Page) => Promise<T>): Promise<T> {
@@ -93,7 +82,6 @@ export async function withPage<T>(title: string, fn: (page: Page) => Promise<T>)
   finally { popView(page); currentPage = prev; }
 }
 
-/** Prints a line: into the active page or – without the full-screen UI – to stdout. */
 export function emit(text = "") {
   if (currentPage) currentPage.push(text);
   else if (!ui.active) console.log(TTY ? text : strip(text));
@@ -109,7 +97,6 @@ export const log = {
   dev: (s: string) => emit(`   ${c.yellow("⚑ DEV")} ${c.gray(s)}`),
 };
 
-/** Shows the start of a generated file in the history. */
 export function previewBlock(content: string, max = 60): string {
   const lines = content.replace(/\n$/, "").split("\n");
   const shown = lines.slice(0, max).map((l) => `   ${c.faint("│")} ${c.gray(l)}`);
@@ -119,7 +106,6 @@ export function previewBlock(content: string, max = 60): string {
 
 export interface TaskCtl { detail(s: string): void; label(s: string): void; /** Lines below the spinner (progress bar …). */ extra(lines: string[]): void }
 
-/** Runs fn with a spinner (on the page, else on the dashboard, else silently). */
 export async function task<T>(label: string, fn: (t: TaskCtl) => Promise<T>, o: { transient?: boolean; doneLabel?: (r: T) => string } = {}): Promise<T> {
   const sp: Spinner = { label, detail: "", start: Date.now() };
   const ctl: TaskCtl = { detail: (d) => { sp.detail = clean(d); }, label: (l) => { sp.label = l; }, extra: (lines) => { sp.extra = lines; invalidate(); } };
@@ -139,16 +125,13 @@ export async function task<T>(label: string, fn: (t: TaskCtl) => Promise<T>, o: 
   }
 }
 
-/** The user pressed esc. */
 export class CancelError extends Error { constructor() { super("cancelled"); } }
 
-/** A step failed; `hints` are shown below the message. */
 export class StepError extends Error {
   hints: string[];
   constructor(msg: string, hints: string[] = []) { super(msg); this.hints = hints; }
 }
 
-/** Shows a widget on the active page and waits for its result. */
 export function ask<T>(w: Widget<T>): Promise<T> {
   const page = currentPage;
   if (!page || !ui.active) return Promise.reject(new Error(t("ui.noTerminal")));

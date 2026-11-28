@@ -1,7 +1,3 @@
-/**
- * E-mail reports (optional) – configured from the settings, not part of the setup.
- * Changes here are applied immediately: smtp.conf is written and backup.sh regenerated.
- */
 import { existsSync } from "node:fs";
 import { DEV, HOST_SAFE, HOSTNAME, P } from "../constants.ts";
 import { mailModeLabel, mailModeOptions, retentionLabel } from "../config/labels.ts";
@@ -21,7 +17,6 @@ import { confirm, fill, select, type Get } from "../ui/widgets/index.ts";
 
 const validPort = (v: string) => (/^\d+$/.test(v) && +v > 0 && +v < 65536 ? null : t("validate.port"));
 
-/** One-line state for the settings form and the dashboard. */
 export function mailSummary(): string {
   const m = cfg.mail;
   if (!m) return t("mail.notSetUp");
@@ -33,10 +28,8 @@ export function mailSummary(): string {
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
 const STD_PORT = { starttls: "587", tls: "465" } as const;
 
-/** All SMTP fields in one form (tab between them); changing an existing setup starts from its values. */
 async function askMail(old = cfg.mail): Promise<{ m: MailCfg; password: string }> {
   const stored = old ? smtpPasswordFrom(readSafe(P.smtp)) : null;
-  /** The stored password is kept if the user is unchanged and the field is left empty. */
   const kept = (get: Get) => (stored !== null && old?.user === get("user") ? stored : null);
   const v = await fill({
     message: t("mail.formTitle"),
@@ -53,7 +46,6 @@ async function askMail(old = cfg.mail): Promise<{ m: MailCfg; password: string }
           { label: "STARTTLS", value: "starttls", hint: t("mail.starttlsHint") },
           { label: "TLS (SMTPS)", value: "tls", hint: t("mail.tlsHint") },
         ],
-        // a standard port follows the encryption; a custom one stays
         onChange: (get, set) => { if (Object.values(STD_PORT).includes(get("port") as "587")) set("port", ""); },
       },
       {
@@ -131,7 +123,6 @@ export async function sendTestMail() {
   log.ok(DEV ? t("mail.devSent") : t("mail.sent"));
 }
 
-/** Settings → E-mail reports: set up, or test / change / pause / remove existing reports. */
 export async function mailMenu() {
   let action = "setup";
   if (cfg.mail && (existsSync(P.smtp) || DEV)) {

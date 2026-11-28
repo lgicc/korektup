@@ -1,17 +1,4 @@
-/**
- * The setup wizard: all questions first, a review, then everything runs without further input.
- *
- *   1 Storage Box   access + its password (used once for the key upload, never stored)
- *   2 Encryption    repository password: keep / generate / own
- *   3 Paths         what to back up
- *   4 Schedule      recommended settings or the settings form
- *   5 Test backup   run one right after the setup?
- *   → Review        change any section, start or cancel – nothing is changed before "start"
- *   → Run           all open steps in order; on an error: retry or stop
- *
- * Started automatically on the first `korektup` (after a language choice), again any time with `korektup setup` (answers are
- * prefilled from the current configuration). E-mail reports are optional and live in the settings.
- */
+/** All questions first, then a review; nothing changes before "start". */
 import { repoPathLabel, settingsSummary } from "../config/labels.ts";
 import { DEFAULT_SETTINGS, REPO_HOME, type Settings } from "../config/schema.ts";
 import { cfg, S } from "../config/store.ts";
@@ -45,7 +32,6 @@ interface Answers {
 type Section = keyof Answers;
 const ORDER: Section[] = ["box", "password", "paths", "schedule", "test"];
 
-/** "menu": the user wants to continue in the menu. */
 export type WizardResult = "done" | "stopped" | "cancelled" | "menu";
 
 const BACK = Symbol("back");
@@ -56,8 +42,6 @@ const boxPasswordInput = () => input({
 
 const sameSettings = (a: Settings, b: Settings) =>
   JSON.stringify({ ...a, language: undefined }) === JSON.stringify({ ...b, language: undefined });
-
-// ── The questions ────────────────────────────────────────────────────────────────────────────────
 
 const ask: { [K in Section]: (prev: Partial<Answers>) => Promise<Answers[K]> } = {
   async box(prev) {
@@ -108,7 +92,6 @@ const ask: { [K in Section]: (prev: Partial<Answers>) => Promise<Answers[K]> } =
   test: (prev) => confirm(t("wizard.test.question"), prev.test ?? !(repo.info?.count)),
 };
 
-/** One section on its own page. esc asks whether to leave (or, from the review, goes back). */
 async function section<K extends Section>(k: K, prev: Partial<Answers>, fromReview: boolean): Promise<Answers[K] | typeof BACK> {
   const n = ORDER.indexOf(k) + 1;
   return withPage(t("wizard.progress", { n, total: ORDER.length, section: t(`wizard.sections.${k}` as const) }), async () => {
@@ -129,14 +112,10 @@ async function section<K extends Section>(k: K, prev: Partial<Answers>, fromRevi
   });
 }
 
-// ── Welcome and review ───────────────────────────────────────────────────────────────────────────
-
-/** "Really cancel?" – esc on the question itself also cancels. */
 async function reallyCancel(): Promise<boolean> {
   try { return await confirm(t("wizard.cancelQuestion"), false); } catch { return true; }
 }
 
-/** Language choice (first run) and the initial check. false = the user cancelled. */
 async function welcome(firstRun: boolean): Promise<boolean> {
   return withPage(t("wizard.title"), async () => {
     if (firstRun) {
@@ -187,9 +166,6 @@ async function review(a: Answers): Promise<Section | "start" | "cancel"> {
   });
 }
 
-// ── Running ──────────────────────────────────────────────────────────────────────────────────────
-
-/** `quick`: back to the menu without "press enter" when every step went through. */
 async function execute(a: Answers, fromMenu: boolean, quick = false): Promise<WizardResult> {
   return withPage(t("wizard.sections.run"), async () => {
     await saveCreds(a.box.creds);
@@ -197,7 +173,6 @@ async function execute(a: Answers, fromMenu: boolean, quick = false): Promise<Wi
     await applySettings(a.schedule);
     preset.boxPassword = a.box.boxPassword || undefined;
     preset.repoPassword = a.password.kind === "new" ? a.password.value : undefined;
-    // Steps that must run even though their check says "done".
     const force = new Set<StepId>(a.password.kind === "new" ? ["password"] : []);
     if (a.test) force.add("test");
     let stopped = false;
@@ -229,7 +204,6 @@ async function execute(a: Answers, fromMenu: boolean, quick = false): Promise<Wi
       if (!stopped && status.get("repo")?.state === "done") {
         try { await offerTakeover(); } catch (e) { if (!(e instanceof CancelError)) throw e; }
       }
-      // A generated password is shown once it has really been written.
       if (a.password.kind === "new" && a.password.generated) {
         const written = DEV ? status.get("password")?.state === "done" : storedPassword() === a.password.value;
         if (written) { emit(""); await revealPassword(a.password.value); }
@@ -257,11 +231,6 @@ async function execute(a: Answers, fromMenu: boolean, quick = false): Promise<Wi
   });
 }
 
-/**
- * DEV: answers for every section with example data (the placeholders of the questions, the paths
- * found by the scan, the current settings, no test backup). Nothing is written in DEV,
- * the run afterwards only simulates – but the menu then looks like a finished setup.
- */
 function exampleAnswers(): Answers {
   const found = scan.items.map((i) => i.path);
   const paths = found.length ? found : ["/data/coolify/source", "/data/coolify/databases", "/data/coolify/applications"];
@@ -274,12 +243,7 @@ function exampleAnswers(): Answers {
   };
 }
 
-/**
- * Runs the whole wizard. `firstRun` starts with the language choice; `fromMenu` returns to the
- * menu at the end instead of asking whether to finish or open it.
- */
 export async function wizard(o: { firstRun: boolean; fromMenu: boolean; example?: boolean }): Promise<WizardResult> {
-  // DEV only ("skip tutorial"): no questions, no review – every step runs with example data.
   if (DEV && o.example) return execute(exampleAnswers(), o.fromMenu, true);
   if (!(await welcome(o.firstRun))) return "cancelled";
   const a: Partial<Answers> = {};

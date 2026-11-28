@@ -1,4 +1,3 @@
-/** restic: version detection, repository status, verified installation and updates. */
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { DEV, P, TAG, UA } from "../constants.ts";
 import { cfg, repoUrl, resticEnv, resticPath } from "../config/store.ts";
@@ -12,14 +11,11 @@ import { makeTmpDir } from "../system/fs.ts";
 import { DownloadError, downloadVerified, latestRelease, type SumsVerifier } from "../system/net.ts";
 import { act, must, run } from "../system/process.ts";
 import { log, StepError } from "../ui/page.ts";
-/** Subset of a step status – structurally compatible with steps/types.ts Status. */
 export interface RepoStatus {
   state: "done" | "ready" | "error"; note?: string;
-  /** the stored password does not open the repository */
   wrongPassword?: boolean;
 }
 
-/** Newest restic release, null on error. `maxAge` > 0 accepts a cached answer (checks, status). */
 export const latestRestic = (maxAge = 0) => latestRelease("restic/restic", 6000, maxAge);
 
 export async function resticVersion(bin: string): Promise<string | null> {
@@ -27,13 +23,10 @@ export async function resticVersion(bin: string): Promise<string | null> {
   return /restic (\d+\.\d+\.\d+)/.exec(r.out)?.[1] ?? null;
 }
 
-/** A server whose korektup backups are in the repository. */
 export interface SnapshotHost { name: string; count: number; lastTime?: number }
 
-/** Snapshot statistics from the last successful repository check. */
 export const repo: { info: { count: number; lastTime?: number; lastId?: string; hosts: SnapshotHost[] } | null } = { info: null };
 
-/** korektup's snapshots per host (from `restic snapshots --json`), newest backup first. */
 export function snapshotHosts(arr: { hostname?: unknown; tags?: unknown; time?: unknown }[]): SnapshotHost[] {
   const m = new Map<string, SnapshotHost>();
   for (const s of arr) {
@@ -48,12 +41,10 @@ export function snapshotHosts(arr: { hostname?: unknown; tags?: unknown; time?: 
   return [...m.values()].sort((a, b) => (b.lastTime ?? 0) - (a.lastTime ?? 0));
 }
 
-/** Opens the repository read-only. `passFile` checks another password than the stored one. */
 export async function repoCheck(passFile: string = P.passFile): Promise<RepoStatus> {
   repo.info = null;
   const bin = resticPath();
   if (!bin || !cfg.repoPath || !existsSync(passFile)) return { state: "ready", note: t("services.restic.notInitialized") };
-  // --no-lock: read-only query without a lock file in the repository; in DEV mode also without local cache.
   const r = await run(bin, ["snapshots", "--json", "--no-lock", ...(DEV ? ["--no-cache"] : [])], { env: { ...resticEnv(), RESTIC_PASSWORD_FILE: passFile }, timeout: 60000 });
   if (r.code === 0) {
     try {
@@ -71,14 +62,8 @@ export async function repoCheck(passFile: string = P.passFile): Promise<RepoStat
   return { state: "error", note: lastLines(r.err, 1) || t("services.restic.exitCode", { code: r.code }) };
 }
 
-// ── Installing / updating restic (setup step, `korektup upgrade`, nightly auto-update) ──────────
-
 const ARCH: Record<string, string> = { x64: "amd64", arm64: "arm64", arm: "arm", ia32: "386" };
 
-/**
- * true if gpg's status output (`--status-fd 1`) contains a valid signature whose primary key is
- * `fpr`. The VALIDSIG line ends with the fingerprint of the primary key.
- */
 export function gpgValid(status: string, fpr: string): boolean {
   return status.split("\n").some((l) => {
     const f = l.trim().split(/\s+/);
@@ -115,10 +100,6 @@ export const verifyResticSignature: SumsVerifier = async (sums, base) => {
   }
 };
 
-/**
- * Downloads restic `version` (checksum + GPG signature verified) and installs it to
- * /usr/local/bin/restic. `say` gets short progress messages. Throws StepError/DownloadError.
- */
 export async function installRestic(version: string, say: (m: string) => void = () => {}): Promise<void> {
   const arch = ARCH[process.arch];
   if (!arch) throw new StepError(t("steps.restic.unsupportedArch", { arch: process.arch }));
@@ -149,11 +130,7 @@ export async function installRestic(version: string, say: (m: string) => void = 
   if (!v) throw new StepError(t("steps.restic.cannotRun", { bin: P.resticBin }));
 }
 
-/**
- * Brings restic up to date if a newer release exists. Returns the versions if it updated,
- * null if nothing had to be done. Only touches the restic korektup manages (/usr/local/bin/restic
- * or none yet) – a restic from the package manager is left alone.
- */
+/** Only touches the restic korektup manages (/usr/local/bin/restic), never a package-manager one. */
 export async function updateRestic(say: (m: string) => void = () => {}): Promise<{ from: string; to: string } | null> {
   const bin = resticPath();
   if (bin && bin !== P.resticBin) return null;

@@ -1,11 +1,3 @@
-/**
- * Step 8 – create the encrypted restic repository (an existing one is reused).
- *
- * Recovery after a server loss: the new server finds the old server's repository on the Storage
- * Box. If it was created with another password, korektup asks for that password (instead of
- * failing), and offers to continue the old server's backups under its name – then retention keeps
- * thinning out the old snapshots too, instead of keeping them forever next to the new ones.
- */
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { DEV, HOST_SAFE, P } from "../constants.ts";
 import { cfg, repoUrl, resticEnv, resticPath, saveConfig } from "../config/store.ts";
@@ -21,7 +13,7 @@ import { storeNewPassword } from "./password.ts";
 import { regenerate } from "./state.ts";
 import { defineStep } from "./types.ts";
 
-/** Does the repository open with `pw`? (written to a private temp file, never to the command line) */
+/** The password goes to a private temp file, never onto the command line. */
 async function opensWith(pw: string): Promise<RepoStatus> {
   const dir = await makeTmpDir();
   try {
@@ -32,7 +24,6 @@ async function opensWith(pw: string): Promise<RepoStatus> {
   }
 }
 
-/** The repository exists but was created with another password: ask for that one. */
 async function askExistingPassword(st: RepoStatus) {
   log.warn(t("steps.repo.otherPassword"));
   log.sub(c.gray(t("steps.repo.otherPasswordHint")));
@@ -49,10 +40,6 @@ async function askExistingPassword(st: RepoStatus) {
   }
 }
 
-/**
- * The repository holds backups of other servers only (typically: this server replaces a lost
- * one). Ask whether to continue one of them – asked once, the answer is stored as hostTag.
- */
 export async function offerTakeover(): Promise<void> {
   if (cfg.hostTag || !repoInfo.info) return;
   const now = Math.floor(Date.now() / 1000);

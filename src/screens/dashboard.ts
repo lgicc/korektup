@@ -1,12 +1,3 @@
-/**
- * The main menu after the setup: status at a glance, problems (if any) and the few things you do
- * later – back up now, settings (which also holds "run the setup wizard again"). The single setup
- * steps live in the wizard; they only show up here when one of them is no longer in order.
- *
- * Setup not finished yet (e.g. the first wizard was cancelled): "Continue setup" comes first, with
- * the progress, and only the steps that can be done right now are listed – steps that still wait
- * for another one are summed up in one line instead of being shown as entries that cannot be opened.
- */
 import { DEV } from "../constants.ts";
 import { readBackupState, runningBackup, type BackupProgress } from "../config/backup-state.ts";
 import { scanLabel, settingsSummary } from "../config/labels.ts";
@@ -33,12 +24,9 @@ const actionLabel = (k: ActionKind) => t(`dashboard.actions.${k}` as const);
 
 type Entry = { kind: "step"; step: Step } | Action;
 
-/** A backup running right now (cron or manual) – polled every second while the menu is open. */
 let live: BackupProgress | null = null;
 
-/** The setup was never completed: no backup schedule yet. */
 const setupOpen = () => problems().length > 0 && !satisfied(status.get("cron"));
-/** Open steps that can be done now, and those still waiting for another step. */
 const doable = () => problems().filter(({ st }) => st.state !== "locked");
 const waiting = () => problems().filter(({ st }) => st.state === "locked");
 
@@ -49,18 +37,14 @@ function entries(): Entry[] {
   if (setup) list.push({ kind: "setup" });
   list.push(...ready.map(({ step }) => ({ kind: "step" as const, step })));
   if (!setup && ready.length > 1) list.push({ kind: "all" });
-  // Without a repository there is nothing to back up yet ("b" still explains why).
   if (!setup) list.push({ kind: "backup" });
-  // Restoring needs a repository that opens.
   if (!setup && (DEV || satisfied(status.get("repo")))) list.push({ kind: "restore" });
   list.push({ kind: "settings" });
-  // DEV only: "skip tutorial" runs every setup step with example data, so the menu looks set up (e.g. to try "Start backup").
   if (DEV) list.push({ kind: "devExample" });
   list.push({ kind: "quit" });
   return list;
 }
 
-/** "━━━━──────" */
 function bar(done: number, total: number, w: number): string {
   const n = total ? Math.round((done / total) * w) : 0;
   return c.accent("━".repeat(n)) + c.faint("─".repeat(w - n));
@@ -71,7 +55,6 @@ function progress() {
   return { done: total - problems().length, total };
 }
 
-/** Detail lines for the highlighted entry (right pane, or one-line hint at the bottom). */
 function detailLines(e: Entry, w: number): string[] {
   const L: string[] = [];
   const labelW = 10;
@@ -157,7 +140,6 @@ export function renderDashboard(w: number, h: number): string[] {
   const p = problems();
   const ready = doable();
   const later = waiting();
-  // Not set up yet (e.g. the first wizard was cancelled): how far it got, and what to do next.
   if (setupOpen()) {
     const { done, total } = progress();
     const title = ` ${c.yellow(c.bold(`▲ ${t("dashboard.incomplete")}`))}`;
@@ -186,14 +168,12 @@ export function renderDashboard(w: number, h: number): string[] {
       const note = truncate(st.note ?? "", Math.max(0, leftW - titleW - 10));
       if (on) focus = body.length;
       body.push(` ${arrow} ${icon(st)}  ${on ? c.bold(c.accent(title)) : title}${st.state === "error" ? c.red(note) : st.state === "warn" ? c.yellow(note) : c.gray(note)}`);
-      // Steps that wait for the ones above: one line, not a list of entries that cannot be opened.
       if (i === lastStep && later.length) {
         const names = later.map(({ step }) => step.short).join(", ");
         body.push(`   ${c.faint("↳")}  ${c.gray(truncate(t("dashboard.later", { steps: names }), Math.max(0, leftW - 8)))}`);
       }
       return;
     }
-    // A blank line between the problems and the regular actions.
     if (i === firstRegular && i > 0) body.push("");
     if (on) focus = body.length;
     const hint = e.kind === "settings" ? settingsSummary()
@@ -224,12 +204,10 @@ export function renderDashboard(w: number, h: number): string[] {
   return [...head, ...rowsOut, ...bottom].slice(0, h);
 }
 
-/** Shows the menu until the user picks something. */
 export function dashboard(keepCursor = false): Promise<Choice> {
   const start = entries();
   if (!keepCursor) cursor = start[0]?.kind === "step" || start[0]?.kind === "setup" ? 0 : Math.max(0, start.findIndex((e) => e.kind === "backup"));
   live = runningBackup();
-  // While the menu is open: follow a running backup; when it ends, show its result.
   const poll = setInterval(() => {
     const was = live;
     live = runningBackup();
@@ -262,5 +240,4 @@ export function dashboard(keepCursor = false): Promise<Choice> {
   });
 }
 
-/** The step behind "back up now". */
 export const backupStep = () => stepById("test");

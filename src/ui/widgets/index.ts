@@ -1,4 +1,3 @@
-/** All widgets plus promise-based shortcuts (`await input({...})`, `await confirm("…")`, …). */
 import { ask } from "../page.ts";
 import { confirmWidget, pauseWidget, selectWidget, type Opt } from "./choice.ts";
 import { fieldsWidget, type FieldsOpts } from "./fields.ts";

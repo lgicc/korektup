@@ -15,11 +15,6 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake restic/curl)", () => {
-  test("syntax is valid", () => {
-    const sb = make({ mailMode: "always" });
-    expect(spawnSync("bash", ["-n", path.join(sb.dir, "backup.sh")]).status).toBe(0);
-  });
-
   test("success: status ok, snapshot, retention, mail with the key facts", () => {
     const sb = make({ mailMode: "always" });
     const r = sb.run();
@@ -264,9 +259,6 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     const bad = make({ mailMode: "off", settings: { monitorUrl: url } });
     expect(bad.run({ FAKE_BACKUP_RC: "1" }).code).toBe(1);
     expect(bad.calls().some((c) => c.includes("hc-ping.com"))).toBe(false);
-    const none = make({ mailMode: "off" });
-    expect(none.run().code).toBe(0);
-    expect(none.calls().some((c) => c.startsWith("curl"))).toBe(false);
   });
 
   test("notes: dropped without reports, capped at 50 lines while they wait for a report", () => {

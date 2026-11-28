@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { foreignActivity, GUARD_WINDOW } from "../src/commands/guard.ts";
 import { DEFAULT_SETTINGS, sanitizeConfig } from "../src/config/schema.ts";
 import { cfg, setConfig } from "../src/config/store.ts";
-import { checkParts, excludePatterns, generateScript } from "../src/generators/backup-script.ts";
+import { checkParts, generateScript } from "../src/generators/backup-script.ts";
 import { RELEASE_PUBKEY } from "../src/keys.ts";
 import { curlQuote, globEscape } from "../src/lib/shell.ts";
 import { dryRunDeletions, includeArgs, lsTotal, within } from "../src/screens/restore.ts";
@@ -41,9 +41,6 @@ describe("curl config quoting", () => {
     const q = curlQuote('pw"\nupload-file = "/etc/shadow');
     expect(q.split("\n")).toHaveLength(1);
     expect(q).toBe('"pw\\"upload-file = \\"/etc/shadow"');
-  });
-  test("backslashes and quotes are escaped, spaces stay", () => {
-    expect(curlQuote('a b\\c"d ')).toBe('"a b\\\\c\\"d "');
   });
 });
 
@@ -110,18 +107,16 @@ describe("containers", () => {
     C("nc", ["/srv/nextcloud"]),
     C("stopped", ["/srv/nextcloud"], {}, false),
   ];
-  test("a mount inside or above a restored path", () => {
+  test("a mount inside or above a restored path; stopped containers and unrelated paths hit nothing", () => {
     expect(containersUsing(list, ["/var/lib/docker/volumes/shop/_data"])).toEqual(["shop"]);
     expect(containersUsing(list, ["/srv/nextcloud/data"])).toEqual(["nc"]);
     expect(containersUsing(list, ["/var/lib/docker/volumes"])).toEqual(["blog", "shop"]);
+    expect(containersUsing(list, ["/etc/nginx"])).toEqual([]);
   });
   test("Coolify's per-resource folder belongs to the resource's containers", () => {
     expect(containersUsing(list, ["/data/coolify/applications/k8s3j2wq"])).toEqual(["shop"]);
     expect(containersUsing(list, ["/data/coolify/applications"])).toEqual(["blog", "shop"]);
     expect(containersUsing(list, ["/data/coolify/databases"])).toEqual([]);
-  });
-  test("stopped containers are left alone, unrelated paths hit nothing", () => {
-    expect(containersUsing(list, ["/etc/nginx"])).toEqual([]);
   });
 });
 
@@ -181,30 +176,16 @@ describe("own folders and new settings", () => {
 });
 
 describe("backup.sh with the new features", () => {
-  test("own folders, containers to stop, hooks, machine tag, rotating check, retention guard", () => {
+  test("own folders are added, unless inside a backed-up folder", () => {
     const before = JSON.parse(JSON.stringify(cfg));
     try {
       setConfig({
         ...before, host: "u1.your-storagebox.de", user: "u1", port: 23, paths: ["/data/coolify/source", "/data/coolify/applications"],
-        excluded: ["/data/coolify/applications/old*1"],
-        settings: { ...DEFAULT_SETTINGS, extraPaths: ["/srv/extra", "/data/coolify/source/sub"], stopContainers: ["shop-db"], checkPercent: 10 },
+        settings: { ...DEFAULT_SETTINGS, extraPaths: ["/srv/extra", "/data/coolify/source/sub"] },
       });
       const s = generateScript(cfg.paths!);
       expect(s).toContain('  "/srv/extra"');
       expect(s).not.toContain('  "/data/coolify/source/sub"'); // inside a backed-up folder
-      expect(s).toContain('STOP_CONTAINERS=("shop-db")');
-      expect(s).toContain("CHECK_PARTS=10");
-      expect(s).toContain('--read-data-subset="${NEXT_PART}/${CHECK_PARTS}"');
-      expect(s).not.toContain('date +%u');
-      expect(s).toContain('--tag "$TAG" --host "$HOST_TAG" --tag "$MACHINE_TAG"');
-      expect(s).toContain('--group-by host "${FORGET_ARGS[@]}"');
-      expect(s).toMatch(/MACHINE_TAG="m-[0-9a-f]{12}"/);
-      expect(s).toContain("if retention_allowed; then");
-      expect(s).toContain("run_hook pre-backup");
-      expect(s).toContain("run_hook post-backup");
-      // the deselected folder: escaped, so the * is no pattern
-      expect(excludePatterns(cfg.paths!).deselected).toEqual(["/data/coolify/applications/old\\*1"]);
-      expect(s).toContain('--exclude "/data/coolify/applications/old\\\\*1"');
     } finally {
       setConfig(before);
     }

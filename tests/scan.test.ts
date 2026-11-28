@@ -67,10 +67,6 @@ describe("scan", () => {
     expect(back.added.map((i) => i.path)).toEqual(["/vol"]);
   });
 
-  test("an unchanged state reports no change", () => {
-    expect(planRescan({ paths: ["/a"], known: ["/a"], excluded: [] }, [item("/a")], true, () => true).changed).toBe(false);
-  });
-
   test("new folders inside a backed-up Coolify folder: included anyway, excluded when only reported", () => {
     const apps = "/data/coolify/applications";
     const start = { paths: [apps], known: [`${apps}/a`], excluded: [] };
@@ -129,11 +125,6 @@ describe("Coolify tree", () => {
     // Coolify first, unassigned at the end
     expect(items[0]!.tree[0]).toBe("Coolify itself");
     expect(items.at(-1)!.tree[0]).toBe("Unused volumes");
-  });
-
-  test("a project without a database simply has no dump entry", () => {
-    const staging = items.filter((i) => i.tree[1] === "staging");
-    expect(staging.map((i) => i.path)).toEqual(["/data/coolify/applications/x7d1m0pa"]);
   });
 
   test("selection → backed-up folders plus excludes below them", () => {

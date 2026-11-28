@@ -1,4 +1,3 @@
-/** Printed to the normal terminal after leaving the full-screen setup. */
 import { DEV, P } from "../constants.ts";
 import { settingsSummary } from "../config/labels.ts";
 import { t, tn } from "../i18n/index.ts";

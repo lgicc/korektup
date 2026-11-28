@@ -1,4 +1,3 @@
-/** Editable single line (cursor, paste, word delete, readline keys) – shared by input and list widgets. */
 import { c } from "../../lib/colors.ts";
 import { truncate } from "../../lib/text.ts";
 import type { Key } from "../keys.ts";
@@ -15,11 +14,7 @@ export class LineEditor {
   get text() { return this.chars.join(""); }
   set text(v: string) { this.chars = [...v]; this.pos = this.chars.length; }
 
-  /**
-   * Inserts text at the cursor. Control characters never get in (newlines/tabs become a space,
-   * everything else is dropped) – so a value can never break out of the line it is written to
-   * (config files, curl's -K file). Spaces are kept, also in passwords.
-   */
+  /** Control characters never get in, so a value can never break out of its line (config files, curl -K). */
   insert(text: string) {
     const add = [...text.replace(/[\r\n\t]+/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "")];
     this.chars.splice(this.pos, 0, ...add);
@@ -33,7 +28,6 @@ export class LineEditor {
     return p;
   }
 
-  /** Handles editing keys. Returns true if the key was used. */
   key(k: Key): boolean {
     const ch = this.chars;
     switch (k.name) {
@@ -62,7 +56,6 @@ export class LineEditor {
     return false;
   }
 
-  /** The visible text with an inverse cursor, at most `room` columns wide. */
   render(room: number, ghost = ""): string {
     if (!this.chars.length) {
       const g = [...ghost];

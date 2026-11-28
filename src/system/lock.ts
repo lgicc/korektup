@@ -1,12 +1,6 @@
 /**
- * Setup lock: only one interactive setup at a time, and `--rescan` / `upgrade` pause while the
- * setup is open. (backup.sh has its own flock-based lock.)
- *
- * The lock is a kernel lock (flock) on /run/korektup-setup.lock: korektup opens the file and lets
- * `flock -n <fd>` lock that open file. The lock belongs to the open file, not to the short-lived
- * flock process, so it stays held until korektup exits – however it exits (even kill -9), and
- * without the check-then-create race of a PID file. The file also holds the PID, for messages.
- * Without flock(1) korektup falls back to the PID file alone.
+ * Setup lock: a flock on /run/korektup-setup.lock through korektup's own open fd, so it is held
+ * until korektup exits (even kill -9), without a PID file race. Without flock(1): PID file only.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, constants, ftruncateSync, openSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
@@ -24,13 +18,11 @@ let holdsPidLock = false;
 
 const pidInFile = () => { const pid = parseInt(readSafe(P.setupLock), 10); return Number.isInteger(pid) && pid > 0 ? pid : 0; };
 
-/** Old way (no flock binary): the PID in the file, if that process is alive. */
 function pidHolder(): number | null {
   const pid = pidInFile();
   return pid && pid !== process.pid && pidAlive(pid) ? pid : null;
 }
 
-/** PID of another running setup (0 if unknown), or null if no setup is open. */
 export function setupLockHolder(): number | null {
   if (DEV || process.platform !== "linux") return null;
   if (lockFd !== null || holdsPidLock) return null;
@@ -39,7 +31,6 @@ export function setupLockHolder(): number | null {
   return r.status === 0 ? null : pidInFile();
 }
 
-/** Takes the lock. Returns the PID of the holder (0 if unknown) if another setup is running. */
 export function acquireSetupLock(): number | null {
   if (DEV || process.platform !== "linux") return null;
   let fd: number;
@@ -80,26 +71,18 @@ export function releaseSetupLock() {
   }
 }
 
-// ── Updates vs. backups ─────────────────────────────────────────────────────────────────────────
-//
-// An update (korektup or restic) holds backup.sh's own lock (/run/korektup.lock) while it runs
-// and writes its PID to /run/korektup.updating. So:
-//   - an update never runs while a backup is running – it waits until the backup has finished;
-//   - a backup that starts during an update sees the PID file, waits for the update and then
-//     starts with the (possibly new) backup.sh.
+// Updates and restores hold backup.sh's lock (/run/korektup.lock) and write their PID to
+// /run/korektup.updating, so a backup waits for them and they wait for a backup.
 
 let updateFd: number | null = null;
 
-/** What holds the backup lock besides a backup: an update, or a restore from the menu. */
 export type Maintenance = "update" | "restore";
 
-/** true while an update/restore holds the lock (its PID file names a living process). */
 export function updateRunning(): boolean {
   const pid = parseInt(readSafe(P.updating), 10);
   return Number.isInteger(pid) && pid > 0 && pid !== process.pid && pidAlive(pid);
 }
 
-/** Runs `flock` on an already open file descriptor (the lock then belongs to that fd). */
 function flockFd(fd: number, waitSec: number | null): Promise<boolean | null> {
   return new Promise((res) => {
     const args = waitSec === null ? ["-n", "3"] : ["-w", String(waitSec), "3"];
@@ -109,11 +92,6 @@ function flockFd(fd: number, waitSec: number | null): Promise<boolean | null> {
   });
 }
 
-/**
- * Takes the backup lock for an update. If a backup is running, `onWait` is called once and the
- * update waits up to `waitSec` seconds for it (null = wait as long as it takes).
- * Returns false if the backup did not finish in time.
- */
 export async function acquireUpdateLock(o: { waitSec: number | null; onWait?: () => void; kind?: Maintenance }): Promise<boolean> {
   if (DEV || process.platform !== "linux" || updateFd !== null) return true;
   let fd: number;
@@ -127,7 +105,6 @@ export async function acquireUpdateLock(o: { waitSec: number | null; onWait?: ()
     if (!got) { closeSync(fd); return false; }
   }
   updateFd = fd;
-  // "<pid> <kind>" – backup.sh says what it waits for.
   try { writeFileSync(P.updating, `${process.pid} ${o.kind ?? "update"}`, { mode: 0o600 }); } catch { /* informative */ }
   return true;
 }

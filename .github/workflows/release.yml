@@ -1,12 +1,8 @@
 name: Release
 
-# Push a tag like v2.1.0 → build, test and upload the binaries as a DRAFT GitHub release.
-# The tag version must match package.json and VERSION in src/constants.ts.
-#
-# The draft is not visible to servers (releases/latest ignores drafts). The maintainer signs it
-# offline – the signing key never touches GitHub – and publishes it in one go:
-#   scripts/sign-release.sh v2.1.0
-# korektup only installs updates whose SHA256SUMS carry that signature (src/keys.ts).
+# Tag vX.Y.Z → build, test and create a DRAFT release (invisible to servers). It is signed offline
+# and published by `bun run release`. The signing key never touches GitHub, and korektup only
+# installs releases whose SHA256SUMS carry that signature (src/keys.ts).
 on:
   push:
     tags: ["v*.*.*"]

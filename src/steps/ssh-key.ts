@@ -1,4 +1,3 @@
-/** Step 3 – an ed25519 key without passphrase, so backups can run unattended. */
 import { chmodSync, existsSync } from "node:fs";
 import { DEV, HOST_SAFE, P } from "../constants.ts";
 import { t } from "../i18n/index.ts";

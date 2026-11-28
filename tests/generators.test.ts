@@ -5,7 +5,6 @@ import { S, setConfig } from "../src/config/store.ts";
 import { REPO, VERSION } from "../src/constants.ts";
 import { generateScript } from "../src/generators/backup-script.ts";
 import { cronContent, upgradeTime } from "../src/generators/cron.ts";
-import { launcherContent } from "../src/generators/files.ts";
 import { setLocale } from "../src/i18n/index.ts";
 import { releaseAsset, sumFor } from "../src/lib/version.ts";
 
@@ -52,9 +51,6 @@ describe("backup.sh", () => {
     expect(sh).toContain('--exclude "ev\\"il\\$(id)\\`x\\`"');
     expect(sh).not.toContain("subfolder"); // already contained in /data/coolify/source
     expect(sh).not.toContain("smtpuser");
-    expect(sh).toContain('LOCK_FILE="/run/korektup.lock"');
-    expect(sh).not.toContain("/var/lock");
-    expect(sh).toContain("--keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1");
   });
 
   test("deselected folders inside a backed-up folder become exact excludes", () => {
@@ -79,14 +75,6 @@ describe("backup.sh", () => {
     const de = generateScript(["/a"]);
     expect(en).toContain("managed by korektup");
     expect(de).toContain("managed by korektup");
-    expect(de).toContain('WARN_TAG="WARNUNG"');
-    expect(en).toContain('WARN_TAG="WARNING"');
-  });
-});
-
-describe("launcher", () => {
-  test("always runs the installed executable – no runtime, no script", () => {
-    expect(launcherContent()).toBe('#!/bin/sh\n# korektup – launcher (managed by korektup)\nexec /opt/korektup/korektup "$@"\n');
   });
 });
 

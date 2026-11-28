@@ -3,7 +3,6 @@ import { c } from "../../lib/colors.ts";
 import type { Widget } from "../page.ts";
 import { box, out } from "../screen.ts";
 
-/** Shows a secret only while the widget is open; copying happens only on key press (OSC 52). */
 export function secretWidget(title: string, secret: string, info: string[]): Widget<void> {
   let copied = false;
   return {

@@ -1,4 +1,3 @@
-/** Step 5 – verify the host key, then upload the public key with install-ssh-key. */
 import { spawnSync } from "node:child_process";
 import { closeSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
@@ -59,7 +58,6 @@ async function uploadWithPassword(pw: string) {
   });
 }
 
-/** Interactive: hand the terminal to ssh so the user types the password there. */
 async function uploadInteractive() {
   log.info(t("steps.upload.intro", { target: target() }));
   await pressEnter(t("steps.upload.havePassword"));
@@ -93,7 +91,6 @@ export const upload = defineStep({
   async run() {
     if (!DEV && (await sshWorks())) { log.ok(t("steps.upload.alreadyWorks")); return; }
     await ensureHostKey();
-    // The key may already be on the Storage Box (e.g. added in the Hetzner panel) – only the host key was missing.
     if (!DEV && (await sshWorks())) { log.ok(t("steps.upload.wasPresent")); return; }
     if (preset.boxPassword) await uploadWithPassword(preset.boxPassword);
     else await uploadInteractive();

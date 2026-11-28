@@ -1,9 +1,4 @@
-/**
- * Generates /opt/korektup/backup.sh – the script cron runs every night.
- *
- * All user-facing text comes from the locale and goes through `bt()`/`bq()`, so translations can
- * never break the script or inject shell code. The script never contains credentials.
- */
+/** All text goes through bt()/bq(), so a translation can never inject shell code. No credentials in it. */
 import { HOST_SAFE, MARKER, P, SSH_ALIAS, TAG } from "../constants.ts";
 import { retentionLabel } from "../config/labels.ts";
 import { cfg, machineTag, repoUrl, S } from "../config/store.ts";
@@ -12,24 +7,14 @@ import { bq, bqInner, bt, globEscape } from "../lib/shell.ts";
 import { pad, vis } from "../lib/text.ts";
 import { dedupeNested, pathExcludes } from "../services/scan.ts";
 
-/** Everything backup.sh backs up: the selected paths plus the user's own folders. */
 export const backupRoots = (paths: string[]) => dedupeNested([...paths, ...S().extraPaths]);
 
-/**
- * The exclude patterns of the backup (without --exclude-caches): the settings' patterns, then the
- * deselected folders inside backed-up folders as escaped absolute paths. Also used by an exact
- * restore, so it never deletes what was left out of the backup on purpose.
- */
 export function excludePatterns(paths: string[]): { global: string[]; deselected: string[] } {
-  // Deselected folders inside a folder that is backed up as a whole (e.g. one app's folder in
-  // /data/coolify/applications) – an absolute pattern, so it matches only that folder.
   return { global: S().excludes, deselected: pathExcludes(backupRoots(paths), cfg.excluded ?? []).map(globEscape) };
 }
 
-/** Integrity check: the data is read in this many parts, one per week (5 % → 20 parts). 0 = off. */
 export const checkParts = (percent: number) => (percent > 0 ? Math.max(1, Math.round(100 / percent)) : 0);
 
-/** Labels of the mail report, padded to the same width ("Server:      "). */
 function mailLabels() {
   const keys = ["server", "result", "start", "duration", "repository", "paths", "snapshot", "snapshots"] as const;
   const labels = Object.fromEntries(keys.map((k) => [k, t(`script.mail.${k}` as const) + ":"])) as Record<(typeof keys)[number], string>;
@@ -72,7 +57,6 @@ export function generateScript(paths: string[]): string {
     // server continues the old one's history and retention.
     !cfg.hostTag ? 'HOST_TAG="$SERVER_NAME"'
       : `HOST_TAG=${bq(cfg.hostTag)}   # ${cfg.hostTag === HOST_SAFE ? "fixed name of this server's backups" : "continues the backups of this server"}`,
-    // Tells this machine's snapshots apart from another server that uses the same name.
     `MACHINE_TAG=${bq(machineTag())}`,
     `KOREKTUP_BIN=${bq(P.installExe)}`,
     `LOCK_FILE=${bq(P.backupLock)}`,
@@ -138,14 +122,12 @@ export function generateScript(paths: string[]): string {
     `  if [[ -n "$RUN_LOG" ]]; then printf '%s\\n' "$line" >>"$RUN_LOG"; fi`,
     "}",
     "",
-    "# Run a command and also capture its output in this run's log",
     "logged() {",
     '  "$@" 2>&1 | tee -a "$RUN_LOG"',
     '  return "${PIPESTATUS[0]}"',
     "}",
     "",
-    "# Live progress for the korektup menu: a small file in /run (root only), replaced atomically.",
-    "# Phases are fixed keys (update, restore, paths, prepare, backup, retention, check, finish) – korektup translates them.",
+    "# Phases are fixed keys, korektup translates them.",
     "progress() {",
     '  local tmp="${PROGRESS_FILE}.tmp.$$"',
     "  if {",
@@ -161,9 +143,7 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# restic reports its progress every second (RESTIC_PROGRESS_FPS=1): a status line starting with",
-    "# \"[m:ss]\", followed by the files it is reading right now. Those only go to the progress file –",
-    "# everything else goes to the output and this run's log, as before.",
+    "# restic status lines (\"[m:ss]\" plus the files being read) only go to the progress file.",
     "backup_output() {",
     `  local line file="" take=0 re='^\\[[0-9:]+\\] '`,
     "  while IFS= read -r line; do",
@@ -184,8 +164,7 @@ export function generateScript(paths: string[]): string {
     '  return "${PIPESTATUS[0]}"',
     "}",
     "",
-    "# Heartbeat (healthchecks.io, Uptime Kuma push, …): only a successful run pings, so the",
-    "# monitoring service raises the alarm when a ping is missing – whatever the reason.",
+    "# Only a successful run pings, so a missing ping raises the alarm whatever the reason.",
     "ping_monitor() {",
     '  if [[ -z "$MONITOR_URL" ]]; then return 0; fi',
     "  if ! command -v curl >/dev/null 2>&1; then",
@@ -198,7 +177,6 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Keeps only the newest notes (they wait for the next report, e.g. in \"only on problems\" mode).",
     "trim_notes() {",
     "  local tmp",
     '  if [[ ! -s "$NOTES_FILE" ]] || (( $(wc -l <"$NOTES_FILE") <= NOTES_MAX )); then return 0; fi',
@@ -248,7 +226,6 @@ export function generateScript(paths: string[]): string {
     "",
     "send_mail() {",
     '  local end="$1" label="OK" msg err r rcpt=()',
-    "  # No reports at all: the notes would never be read – drop them.",
     '  if [[ "$MAIL_MODE" == "off" || ! -r "$SMTP_CONF" || ${#MAIL_TO[@]} -eq 0 ]]; then : >"$NOTES_FILE" 2>/dev/null; return 0; fi',
     '  if [[ "$MAIL_MODE" == "problems" && "$STATUS" == "ok" ]]; then trim_notes; return 0; fi',
     "  if ! command -v curl >/dev/null 2>&1; then",
@@ -271,7 +248,7 @@ export function generateScript(paths: string[]): string {
     `    printf 'Auto-Submitted: auto-generated\\n\\n'`,
     '    mail_body "$end" "$label" | base64',
     '  } >"$msg"',
-    "  # Credentials live only in $SMTP_CONF (0600) – never on the command line. TLS is enforced (ssl-reqd).",
+    "  # Credentials only in $SMTP_CONF (0600), never on the command line. TLS enforced (ssl-reqd).",
     '  if err="$(curl -sS --crlf --connect-timeout 15 --max-time 90 -K "$SMTP_CONF" --mail-from "$MAIL_FROM" "${rcpt[@]}" --upload-file "$msg" 2>&1 >/dev/null)"; then',
     `    log ${bt("script.log.mailSent", { to: "${MAIL_TO[*]}" })}`,
     '    if (( ! KEEP_NOTES )); then : >"$NOTES_FILE" 2>/dev/null; fi',
@@ -282,12 +259,10 @@ export function generateScript(paths: string[]): string {
     '  rm -f "$msg"',
     "}",
     "",
-    "# Disk space of the Storage Box (last two lines of df -h), empty if it cannot be reached.",
     "box_df() {",
     `  timeout 25 ssh -o BatchMode=yes -o ConnectTimeout=10 ${SSH_ALIAS} df -h 2>/dev/null | tail -n 2 || true`,
     "}",
     "",
-    "# For the korektup menu: \"<epoch> <size> <used> <avail> <use%>\".",
     "store_space() {",
     "  local fs size used avail pct rest",
     `  read -r fs size used avail pct rest <<<"$(printf '%s\\n' "$SPACE_OUT" | tail -n 1)" || true`,
@@ -297,8 +272,7 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Own script before/after the backup ($HOOK_DIR/pre-backup, post-backup). Only run if it is a",
-    "# regular, executable file owned by root that nobody else can write – otherwise refused.",
+    "# Only runs a regular executable file owned by root that nobody else can write.",
     "run_hook() {",
     '  local name="$1" f="$HOOK_DIR/$1" perm rc=0',
     '  if [[ ! -e "$f" ]]; then return 0; fi',
@@ -316,9 +290,7 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Containers chosen in the settings are stopped while restic reads their data (consistent",
-    "# database files). Each one is listed in $STOPPED_FILE first, so an interrupted run never",
-    "# leaves it stopped for good: the next run starts it again.",
+    "# Listed in $STOPPED_FILE first, so an interrupted run never leaves a container stopped for good.",
     "stop_containers() {",
     "  local n state",
     "  if (( ${#STOP_CONTAINERS[@]} == 0 )); then return 0; fi",
@@ -359,7 +331,6 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Containers an interrupted run (backup or restore) left stopped: started again first.",
     "start_leftovers() {",
     "  local n started=() failed=()",
     '  if [[ ! -s "$STOPPED_FILE" ]] || ! command -v docker >/dev/null 2>&1; then return 0; fi',
@@ -375,8 +346,7 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Retention only if no other server backs up under the same name right now – otherwise forget",
-    "# would thin out both servers' snapshots together and delete one server's backups.",
+    "# Otherwise forget would also thin out another server's snapshots under the same name.",
     "retention_allowed() {",
     "  local out rc=0",
     '  if [[ ! -x "$KOREKTUP_BIN" ]]; then return 0; fi',
@@ -394,7 +364,6 @@ export function generateScript(paths: string[]): string {
     "  trap - EXIT ERR INT TERM",
     "  set +e",
     '  end="$(date +%s)"',
-    "  # Whatever happened: stopped containers run again first.",
     '  if ! start_containers; then rc=1; STATUS="fail"; fi',
     `  if (( rc != 0 )) && [[ "$STATUS" != "fail" ]]; then STATUS="fail"; MESSAGE=${bt("script.msg.exitCode", { code: "$rc" })}; fi`,
     '  if (( HOOKS_RAN )) && ! run_hook post-backup && [[ "$STATUS" == "ok" ]]; then STATUS="warn"; MESSAGE=' + bt("script.result.warn") + "; fi",
@@ -417,8 +386,7 @@ export function generateScript(paths: string[]): string {
     '  exit "$rc"',
     "}",
     "",
-    "# A run that cannot do its job is reported (e-mail) – without touching the state file, which",
-    "# belongs to the backup that is running.",
+    "# Reported without touching the state file, which belongs to the running backup.",
     "skip_alert() {",
     '  STATUS="fail"',
     '  MESSAGE="$1"',
@@ -429,8 +397,6 @@ export function generateScript(paths: string[]): string {
     '  rm -f "$RUN_LOG"',
     "}",
     "",
-    "# Another run holds the lock. If it started long ago it is probably stuck – that must not go",
-    "# unnoticed.",
     "stuck_alert() {",
     "  local since",
     `  since="$(grep -m 1 -oE '^start=[0-9]+$' "$PROGRESS_FILE" 2>/dev/null | cut -d= -f2 || true)"`,
@@ -438,8 +404,7 @@ export function generateScript(paths: string[]): string {
     `  skip_alert ${bt("script.msg.stuck", { since: "$(date -d \"@$since\" '+%Y-%m-%d %H:%M')" })}`,
     "}",
     "",
-    "# korektup or restic is being updated, or a restore runs, right now (it holds the lock meanwhile).",
-    "# The file holds \"<pid> <update|restore>\"; MAINT_KIND says which.",
+    "# The file holds \"<pid> <update|restore>\".",
     "update_running() {",
     "  local raw pid",
     '  raw="$(cat "$UPDATE_FILE" 2>/dev/null || true)"',
@@ -449,7 +414,6 @@ export function generateScript(paths: string[]): string {
     '  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null',
     "}",
     "",
-    "# Epoch since which a path has been missing (from earlier runs), empty if it is missing for the first time.",
     "missing_since() {",
     "  local line",
     '  if [[ ! -r "$MISSING_FILE" ]]; then return 0; fi',
@@ -459,7 +423,6 @@ export function generateScript(paths: string[]): string {
     "  return 0",
     "}",
     "",
-    "# Only one backup at a time, and never during an update. The lock file lives in /run (root only).",
     'if [[ "${KOREKTUP_LOCK_HELD:-}" == "1" ]] && flock -n 9 2>/dev/null; then',
     "  unset KOREKTUP_LOCK_HELD   # restarted after waiting for an update – fd 9 still holds the lock",
     "else",
@@ -506,9 +469,7 @@ export function generateScript(paths: string[]): string {
     "RC=0",
     "WARN=0",
     "start_leftovers",
-    "# A missing path is skipped. It only becomes a warning if it is still missing at the next backup –",
-    "# a volume that is briefly gone during a redeploy is not worth an alarm. (Paths whose container or",
-    "# volume was deleted are removed from the backup by the nightly scan, without a warning.)",
+    "# A missing path only warns if it is still missing at the next backup (redeploys).",
     "NOW_MISSING=()",
     'for p in "${BACKUP_PATHS[@]}"; do',
     '  if [[ -e "$p" ]]; then EXISTING+=("$p"); continue; fi',
@@ -536,7 +497,6 @@ export function generateScript(paths: string[]): string {
     "",
     "restic unlock >/dev/null 2>&1 || true   # remove stale locks of crashed runs",
     "",
-    "# Own script first (e.g. a database dump), then the containers chosen in the settings stop.",
     `PHASE=${bt("script.phase.prepare")}`,
     "progress prepare",
     "HOOKS_RAN=1   # from here on post-backup runs at the end, whatever happens",
@@ -550,8 +510,7 @@ export function generateScript(paths: string[]): string {
     `PHASE=${bt("script.phase.backup")}`,
     "progress backup",
     `log ${bt("script.log.starting", { n: "${#EXISTING[@]}", repo: "$RESTIC_REPOSITORY" })}`,
-    "# Network hiccups are retried (restic only uploads what is still missing). Not retried: 0 ok,",
-    "# 3 incomplete, 10 no repository, 12 wrong password, 130 interrupted.",
+    "# Not retried: 0 ok, 3 incomplete, 10 no repository, 12 wrong password, 130 interrupted.",
     "ATTEMPT=1",
     "while :; do",
     "  RC=0",
@@ -564,7 +523,6 @@ export function generateScript(paths: string[]): string {
     "  restic unlock >/dev/null 2>&1 || true",
     "  ATTEMPT=$(( ATTEMPT + 1 ))",
     "done",
-    "# restic has read everything: the stopped containers run again before retention and check.",
     "if ! start_containers; then exit 1; fi",
     "if (( RC == 3 )); then",
     "  WARN=1",
@@ -580,8 +538,7 @@ export function generateScript(paths: string[]): string {
     "progress retention",
     "if retention_allowed; then",
     `  log ${bt("script.log.retention", { retention: bqInner(retentionLabel(s)) })}`,
-    "  # forget is cheap and runs every night; prune (rewrites pack files) only about once a week.",
-    "  # Grouped by host only: snapshots of the same server stay one history, also across machine tags.",
+    "  # --group-by host: one history per server, also across machine tags.",
     '  logged restic forget --tag "$TAG" --host "$HOST_TAG" --group-by host "${FORGET_ARGS[@]}"',
     '  LAST_PRUNE="$(cat "$PRUNE_FILE" 2>/dev/null || true)"',
     '  if ! [[ "$LAST_PRUNE" =~ ^[0-9]+$ ]] || (( START_TS - LAST_PRUNE >= PRUNE_EVERY )); then',
@@ -592,9 +549,7 @@ export function generateScript(paths: string[]): string {
     "  fi",
     "fi",
     "",
-    "# Integrity check about once a week, independent of the weekday: each time the next part of the",
-    "# data (n of CHECK_PARTS), so every pack file is read in turn. A failed check is not counted –",
-    "# it runs again with the next backup.",
+    "# Reads the next part (n of CHECK_PARTS) each time. A failed check is not counted.",
     "if (( CHECK_PARTS > 0 )); then",
     "  LAST_CHECK=0",
     "  NEXT_PART=1",

@@ -1,9 +1,3 @@
-/**
- * The interactive, full-screen part of korektup.
- *
- *   korektup         first start: setup wizard · afterwards: the menu (status, single steps, settings)
- *   korektup setup   the setup wizard again, with the current answers prefilled
- */
 import { existsSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { t } from "../i18n/index.ts";
@@ -27,10 +21,7 @@ import { confirm, pressEnter } from "../ui/widgets/index.ts";
 import { uninstallScreen } from "./uninstall.ts";
 import { fatal } from "./util.ts";
 
-/**
- * The setup was completed once: the cron file (the last required step) exists.
- * DEV writes nothing, so KOREKTUP_DEV_MENU=1 opens the menu directly for development.
- */
+/** The cron file is the last required step. KOREKTUP_DEV_MENU=1 opens the menu in DEV. */
 const isSetUp = () => existsSync(P.cron) || (DEV && process.env.KOREKTUP_DEV_MENU === "1");
 
 function finish(): never {
@@ -40,7 +31,6 @@ function finish(): never {
   process.exit(0);
 }
 
-/** After `uninstall`: there is nothing left to summarise. */
 function finishUninstalled(): never {
   uiStop();
   releaseSetupLock();
@@ -76,11 +66,8 @@ export async function interactiveCommand(o: { wizard: boolean; uninstall?: boole
   if (o.wizard || firstRun) {
     const result = await wizard({ firstRun: firstRun && !o.wizard, fromMenu: false });
     if (result === "done" || result === "stopped") finish();
-    // Cancelled (nothing was changed) or "continue in the menu": the menu lists what is still
-    // missing for a backup first. Only check the state here – change nothing.
     if (result === "cancelled") await withPage(t("setup.start"), () => refresh({ invalidate: "all", scan: true }));
   } else {
-    // Menu start: check the state and bring the installation up to date (e.g. after a new download).
     await withPage(t("setup.start"), async () => {
       await refresh({ invalidate: "all", scan: true });
       const h = status.get("harden")!;
@@ -89,13 +76,11 @@ export async function interactiveCommand(o: { wizard: boolean; uninstall?: boole
         const harden = stepById("harden");
         const ok = await execStep(harden, true);
         await refreshAfter(harden);
-        // Only stop here if something went wrong – otherwise straight on to the menu.
         if (!ok) { emit(""); await pressEnter(t("setup.toMenuAnyway")); }
       }
     });
   }
 
-  // While checking, the dashboard stays visible (spinner top right) and keys are ignored.
   const refreshVisible = async (r: Parameters<typeof refresh>[0]) => {
     const idle: View = { render: renderDashboard, key() {} };
     pushView(idle);
@@ -108,12 +93,10 @@ export async function interactiveCommand(o: { wizard: boolean; uninstall?: boole
   let keepCursor = false;
   for (;;) {
     const choice = await dashboard(keepCursor);
-    // After help/settings/refresh the highlight stays where it was.
     keepCursor = choice.kind === "help" || choice.kind === "settings" || choice.kind === "refresh";
     if (choice.kind === "quit") break;
     if (choice.kind === "help") { await helpScreen(); continue; }
     if (choice.kind === "settings") {
-      // "Run the setup wizard again" is tucked away at the end of the settings.
       const next = await settingsScreen();
       if (next === "wizard") { await wizard({ firstRun: false, fromMenu: true }); await refreshVisible({ invalidate: "all" }); }
       else if (next === "uninstall") { if (await uninstallScreen()) finishUninstalled(); await refreshVisible({ invalidate: "all" }); }
@@ -122,7 +105,6 @@ export async function interactiveCommand(o: { wizard: boolean; uninstall?: boole
       continue;
     }
     if (choice.kind === "setup") { await wizard({ firstRun: false, fromMenu: true }); await refreshVisible({ invalidate: "all" }); continue; }
-    // DEV only (the entry exists only there): "skip tutorial" – every step runs with example data.
     if (choice.kind === "devExample") { await wizard({ firstRun: false, fromMenu: true, example: true }); await refreshVisible({ invalidate: "all" }); continue; }
     if (choice.kind === "restore") { await restoreScreen(); continue; }
     if (choice.kind === "refresh") { await refreshVisible({ invalidate: "all", scan: true }); continue; }
@@ -156,10 +138,7 @@ export async function interactiveCommand(o: { wizard: boolean; uninstall?: boole
   finish();
 }
 
-/**
- * Containers an interrupted backup or restore left stopped (listed in /opt/korektup/stopped).
- * Not while a backup runs – it stopped them on purpose and starts them itself.
- */
+/** Not while a backup runs: it stopped them on purpose and starts them itself. */
 async function offerStartLeftovers() {
   const left = stoppedContainers();
   if (!left.length || runningBackup()) return;
@@ -174,7 +153,6 @@ async function offerStartLeftovers() {
   });
 }
 
-/** Storage Box space for the dashboard: asked in the background if the last answer is older than 15 min. */
 function refreshSpaceInBackground() {
   const b = boxSpace();
   if (!satisfied(status.get("upload")) || (b && Date.now() / 1000 - b.at < 900)) return;

@@ -1,4 +1,3 @@
-/** Step 6 – install the latest restic release from GitHub (checksum and GPG signature verified). */
 import { DEV, P } from "../constants.ts";
 import { resticPath } from "../config/store.ts";
 import { t } from "../i18n/index.ts";

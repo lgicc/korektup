@@ -12,20 +12,15 @@ export interface InputOpts {
   mask?: boolean;
   hint?: string;
   allowEmpty?: boolean;
-  /** Returns an error message, or null/undefined if the value is valid. */
   validate?: (v: string) => string | null | undefined;
 }
 
-/** Dummy password that tab fills into masked fields in DEV mode. */
 export const DEV_PASSWORD = "dev-password";
 
-/** Single-line input with cursor, paste, word delete and a suggested default value. */
 export function inputWidget(o: InputOpts): Widget<string> {
   const line = new LineEditor("", o.mask);
   let error = "";
   const ghost = o.default ?? o.placeholder ?? "";
-  // DEV only: tab also fills in the example (placeholder), masked fields get a dummy password –
-  // so a simulated run needs no typing at all.
   const devFill = DEV ? o.placeholder ?? (o.mask && !o.allowEmpty ? DEV_PASSWORD : undefined) : undefined;
   const fill = o.default || devFill;
   return {

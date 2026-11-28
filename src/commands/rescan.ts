@@ -1,7 +1,3 @@
-/**
- * `korektup --rescan` – run by cron: add new folders/volumes, drop the ones whose container/volume
- * was deleted. Other missing paths stay (backup.sh warns if they are still missing next time).
- */
 import { appendFileSync, existsSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { cfg, S, saveConfig } from "../config/store.ts";
@@ -13,10 +9,6 @@ import { planRescan, removedWithApp, scanAll } from "../services/scan.ts";
 import { writeFileAct } from "../system/fs.ts";
 import { setupLockHolder, updateRunning } from "../system/lock.ts";
 
-/**
- * Takes a rescan plan over into the config. All three lists: `excluded` holds the new folders that
- * must be left out explicitly ("only report" inside a folder that is backed up as a whole).
- */
 export function applyRescan(plan: Pick<ReturnType<typeof planRescan>, "paths" | "known" | "excluded">) {
   cfg.paths = plan.paths;
   cfg.known = plan.known;
@@ -30,7 +22,6 @@ export async function rescanCommand(): Promise<number> {
   if (!cfg.paths?.length) { say(t("rescan.notSetUp")); return 0; }
   const holder = DEV ? null : setupLockHolder();
   if (holder !== null) { say(t("rescan.setupOpen", { pid: holder })); return 0; }
-  // An update rewrites config/backup.sh too: wait for it (at most 30 min).
   for (let i = 0; !DEV && updateRunning() && i < 360; i++) {
     if (i === 0) say(t("rescan.waitingForUpdate"));
     await sleep(5000);
@@ -41,7 +32,6 @@ export async function rescanCommand(): Promise<number> {
     { paths: cfg.paths, known: cfg.known ?? [], excluded: cfg.excluded ?? [] }, items, S().autoInclude,
     (p) => DEV || existsSync(p), (p) => removedWithApp(p, docker),
   );
-  // Notes end up in the next e-mail report.
   const notes: string[] = [];
   for (const p of plan.gone) { const n = `- ${t("rescan.removed", { path: p })}`; say(n); notes.push(n); }
   for (const p of plan.missing) say(`? ${t("rescan.missingKept", { path: p })}`);

@@ -1,7 +1,4 @@
-/**
- * Shape of config.json and its validation. The config is later used unattended by cron as root,
- * so `sanitizeConfig` only ever keeps values that are known to be safe.
- */
+/** Used unattended by cron as root: sanitizeConfig only keeps values known to be safe. */
 import { isLocale, type Locale } from "../i18n/index.ts";
 
 export interface Settings {
@@ -13,24 +10,13 @@ export interface Settings {
   scan: "daily" | "hourly" | "off";
   autoInclude: boolean;
   excludes: string[];
-  /** Own folders/files that are backed up in addition to what the scan finds. */
   extraPaths: string[];
-  /** Containers stopped right before the backup and started again right after it (consistent databases). */
   stopContainers: string[];
   checkPercent: number; // 0 = off, otherwise check x % of the data once a week (rotating through all data)
-  /**
-   * Automatic self-update from the GitHub releases (opt-in, off by default).
-   * "minor" = only within the current major version, "all" = every new release.
-   */
+  /** "minor": only within the current major version. */
   autoUpdate: "off" | "minor" | "all";
-  /** Keep restic itself up to date (nightly, GPG-verified). On by default. */
   resticAutoUpdate: boolean;
-  /**
-   * Heartbeat URL (healthchecks.io, Uptime Kuma push, …), called after every successful backup.
-   * The service raises the alarm when the ping is missing – also when the server is down.
-   */
   monitorUrl?: string;
-  /** UI and report language. Persisted so cron runs use the same language as the setup. */
   language?: Locale;
 }
 
@@ -79,7 +65,6 @@ export interface Config {
    * applies the retention (it would delete the other's backups).
    */
   hostTagSince?: number;
-  /** When the backup schedule was first set up (epoch seconds) – "no backup yet" becomes overdue after it. */
   scheduledAt?: number;
   settings?: Partial<Settings>;
   mail?: MailCfg;
@@ -88,10 +73,8 @@ export interface Config {
 export const RE_HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
 export const RE_USER = /^[a-z0-9_-]+$/i;
 export const RE_REPO = /^[\w.-][\w./-]*$/;
-/** Repository path for "directly in the Storage Box home" (e.g. one sub-account per server). */
 export const REPO_HOME = ".";
 export const RE_HOSTTAG = /^[A-Za-z0-9._-]{1,64}$/;
-/** Docker container name. */
 export const RE_CONTAINER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 export const RE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const RE_MAIL = /^[^\s@<>"',;:\\()[\]]+@[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i;
@@ -99,7 +82,6 @@ export const RE_SMTP_USER = /^[^\s:"\\]+$/;
 /** http(s) URL without spaces, quotes or shell-special characters (it ends up in backup.sh and curl). */
 export const RE_URL = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~!&()*+,;=:@%/?-]*)?$/;
 
-/** Absolute, unsuspicious path (no control characters, not "/", no ".." segments). */
 export function isSafePath(p: unknown): p is string {
   return typeof p === "string" && p.startsWith("/") && p.length > 1 && p.length < 4096 &&
     !/[\x00-\x1f\x7f]/.test(p) && !p.split("/").includes("..");
@@ -108,7 +90,6 @@ export function isSafePath(p: unknown): p is string {
 const clampInt = (v: unknown, min: number, max: number, def: number) =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : def;
 
-/** Keeps only valid values; never throws. */
 export function sanitizeConfig(raw: unknown): Config {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out: Config = {};

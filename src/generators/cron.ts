@@ -1,4 +1,3 @@
-/** /etc/cron.d/korektup and the logrotate config. */
 import { MARKER, P } from "../constants.ts";
 import type { Settings } from "../config/schema.ts";
 import { S } from "../config/store.ts";
@@ -30,7 +29,6 @@ export function cronContent(): string {
     const when = s.scan === "hourly" ? "7 * * * *" : `${m} ${h} * * *`;
     L.push(`# ${t("cron.scan")}`, `${when} root umask 077; ${P.launcher} --rescan >> ${P.log} 2>&1`, "");
   }
-  // korektup (if switched on) and restic (default) are updated by the same nightly job.
   if (s.autoUpdate !== "off" || s.resticAutoUpdate) {
     const [h, m] = upgradeTime(s).split(":").map(Number);
     L.push(`# ${t("cron.upgrade")}`, `${m} ${h} * * * root umask 077; ${P.launcher} upgrade --auto >> ${P.log} 2>&1`, "");

@@ -1,4 +1,3 @@
-/** Checking and running steps: dependency locking, caching of network checks, "run all". */
 import { DEV } from "../constants.ts";
 import { readBackupState } from "../config/backup-state.ts";
 import { t } from "../i18n/index.ts";
@@ -13,7 +12,6 @@ import type { Status, Step, StepId } from "./types.ts";
 
 async function evaluate(s: Step, offline: boolean): Promise<Status> {
   if (DEV && sim.has(s.id)) return { state: "done", note: t("steps.common.simulated") };
-  // Offline (fast --status): network checks are assumed fine – the last backup's result tells more.
   if (offline && s.net) { notChecked.add(s.id); return { state: "done", note: t("status.notCheckedNote") }; }
   notChecked.delete(s.id);
   const missing = s.deps.filter((d) => !satisfied(status.get(d)));
@@ -28,10 +26,7 @@ async function evaluate(s: Step, offline: boolean): Promise<Status> {
   return st;
 }
 
-/**
- * Checks the state of all steps. Network checks (SSH login, repository) only run again if a step
- * ran that affects them – otherwise every return to the menu would take seconds.
- */
+/** Network checks only rerun after a step that affects them, otherwise every return to the menu takes seconds. */
 export async function refresh(o: { invalidate?: StepId[] | "all"; scan?: boolean; offline?: boolean } = {}) {
   if (o.invalidate === "all") netCache.clear();
   else for (const id of o.invalidate ?? []) netCache.delete(id);
@@ -49,7 +44,6 @@ export const needsWork = (s: Step) => {
   return !!st && (st.state === "ready" || st.state === "error" || (st.state === "warn" && !!s.fixWarn));
 };
 
-/** Runs one step on the current page. Returns false if it failed or was cancelled. */
 export async function execStep(s: Step, auto = false): Promise<boolean> {
   emit(`${hasPageContent() ? "\n" : ""} ${c.accent("●")} ${c.bold(s.title)}${DEV ? c.yellow(`  (${t("steps.common.simulation")})`) : ""}`);
   try {
@@ -64,7 +58,6 @@ export async function execStep(s: Step, auto = false): Promise<boolean> {
   }
 }
 
-/** Runs every open step in order; optional steps are confirmed first. */
 export async function runAll() {
   let ran = 0;
   for (const s of STEPS) {

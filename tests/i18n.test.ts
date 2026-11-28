@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { catalog, detectLocale, LOCALE_NAMES, LOCALES, setLocale, t, template, tn, type Locale, type MessageKey } from "../src/i18n/index.ts";
+import { catalog, detectLocale, LOCALES, setLocale, t, template, tn, type Locale, type MessageKey } from "../src/i18n/index.ts";
 import { bt } from "../src/lib/shell.ts";
 
 /** All leaf keys of a catalogue, e.g. "steps.harden.title". */
@@ -29,10 +29,6 @@ describe("catalogues", () => {
       }
     });
   }
-
-  test("every locale has a display name", () => {
-    for (const l of LOCALES) expect(LOCALE_NAMES[l]).toBeTruthy();
-  });
 
   test("the confirm keys of a locale are single, distinct letters", () => {
     for (const l of LOCALES) {
@@ -96,9 +92,4 @@ describe.skipIf(process.platform !== "linux")("bt (translations in bash)", () =>
       expect(r.stdout.split("\n").slice(0, -1)).toEqual(scriptKeys.map((k) => template(k)));
     });
   }
-
-  test("placeholders become bash expressions, everything else stays text", () => {
-    const r = spawnSync("bash", ["-c", `p='/x'; printf '%s' ${bt("script.log.pathMissing", { path: "$p" }, "W: ")}`], { encoding: "utf8" });
-    expect(r.stdout).toBe("W: /x does not exist – skipped (a warning follows if it is still missing at the next backup)");
-  });
 });

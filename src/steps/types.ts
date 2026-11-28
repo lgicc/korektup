@@ -1,7 +1,3 @@
-/**
- * A setup step: `check()` finds out whether it is already done, `run()` does it.
- * Title, short name and description come from the locale (`steps.<id>.*`).
- */
 import { SSH_ALIAS } from "../constants.ts";
 import { t } from "../i18n/index.ts";
 
@@ -14,7 +10,6 @@ export interface Status { state: "done" | "ready" | "warn" | "error" | "locked";
 export interface StepDef {
   id: StepId;
   deps: StepId[];
-  /** Files/places the step changes (shown in the detail pane). */
   touches: () => string[];
   local?: boolean;        // check is local/cheap → run it even if dependencies are missing
   net?: boolean;          // check needs the network → result is cached
@@ -23,7 +18,6 @@ export interface StepDef {
   free?: boolean;         // re-run without asking
   invalidates?: StepId[]; // other steps whose check must run again afterwards
   check(): Promise<Status>;
-  /** `auto` is true when run unattended ("run all open steps", the setup wizard): no confirmations. */
   run(auto: boolean): Promise<void>;
 }
 
@@ -33,7 +27,6 @@ export interface Step extends StepDef {
   readonly desc: string;
 }
 
-/** Adds the translated title/short/desc as getters, so they follow the current language. */
 export function defineStep(def: StepDef): Step {
   return Object.defineProperties(def, {
     title: { get: () => t(`steps.${def.id}.title` as const), enumerable: true },

@@ -1,10 +1,4 @@
-/**
- * Step 1 – install the korektup executable into a root-only directory and fix unsafe permissions.
- *
- * Started from a downloaded file, korektup installs itself over the installed copy – but never over
- * a NEWER installed version: going back to an older version is a deliberate choice
- * (Settings → Version), not a side effect of starting an old download.
- */
+/** Never installs over a NEWER installed version: going back is a deliberate choice (Settings → Version). */
 import { existsSync, lchownSync } from "node:fs";
 import { DEV, P, VERSION } from "../constants.ts";
 import { launcherContent } from "../generators/files.ts";
@@ -22,7 +16,6 @@ import { CancelError, log } from "../ui/page.ts";
 import { confirm } from "../ui/widgets/index.ts";
 import { defineStep } from "./types.ts";
 
-/** Version of the installed copy (null if it cannot be asked). */
 async function installedVersion(): Promise<string | null> {
   if (DEV || !existsSync(P.installExe)) return null;
   const r = await runCmd(P.installExe, ["--version"], { timeout: 15000 });
@@ -30,7 +23,6 @@ async function installedVersion(): Promise<string | null> {
   return r.code === 0 && isPlainVersion(v) ? v : null;
 }
 
-/** The installed copy is newer than the running executable (then it is left alone). */
 async function installedIsNewer(): Promise<string | null> {
   if (!installable() || selfPath() === P.installExe || selfSha() === sha(P.installExe)) return null;
   const v = await installedVersion();
@@ -45,8 +37,6 @@ export const harden = defineStep({
     if (!existsSync(P.installExe) || !existsSync(P.launcher)) return { state: "ready", note: t("steps.harden.notInstalled") };
     if (readSafe(P.launcher) !== launcherContent()) return { state: "warn", note: t("steps.harden.launcherOld") };
     const newer = await installedIsNewer();
-    // Running the installed copy itself: comparing the file with itself would only cost time
-    // (two reads of ~100 MB on every check) – the comparison matters for a started download.
     if (!newer && installable() && selfPath() !== P.installExe && selfSha() !== sha(P.installExe)) {
       return { state: "warn", note: t("steps.harden.copyDiffers") };
     }
@@ -58,14 +48,11 @@ export const harden = defineStep({
   async run(auto) {
     const self = selfPath();
     if (!installable()) {
-      // Only reachable in DEV mode: started from source, so there is no executable to copy.
       log.dev(t("steps.harden.devSourceMode", { file: P.installExe }));
     } else if (self !== P.installExe && (await installedIsNewer())) {
-      // An older download was started: the newer installed version stays.
       log.warn(t("steps.harden.newerKept", { running: VERSION, installed: (await installedVersion()) ?? "?" }));
       log.sub(c.gray(t("steps.harden.newerKeptHint")));
     } else if (self !== P.installExe) {
-      // Unattended (wizard / run all): this executable is the one being set up, so it replaces the copy.
       if (!auto && existsSync(P.installExe) && selfSha() !== sha(P.installExe)) {
         if (!(await confirm(t("steps.harden.replaceCopy"), true))) throw new CancelError();
       }

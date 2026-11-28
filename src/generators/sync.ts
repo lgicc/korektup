@@ -14,7 +14,6 @@ import { cronContent } from "./cron.ts";
 export const ownScript = () => readSafe(P.script).includes(MARKER);
 export const ownCron = () => readSafe(P.cron).includes(MARKER);
 
-/** Rewrites backup.sh, the cron file and korektup's own SSH block if they are outdated. Returns what changed. */
 export async function syncGenerated(o: { quiet?: boolean } = {}): Promise<("script" | "cron" | "ssh")[]> {
   const changed: ("script" | "cron" | "ssh")[] = [];
   if (cfg.paths?.length && existsSync(P.script) && ownScript() && readSafe(P.script) !== generateScript(cfg.paths)) {
@@ -25,8 +24,6 @@ export async function syncGenerated(o: { quiet?: boolean } = {}): Promise<("scri
     await writeFileAct(P.cron, cronContent(), 0o644, { quiet: o.quiet });
     changed.push("cron");
   }
-  // Only the "Host storagebox" block korektup wrote (e.g. a newer keepalive setting) – the rest of
-  // the SSH config stays as it is.
   const ssh = readSafe(P.sshConfig);
   if (cfg.host && cfg.user && cfg.port && ownSshBlock(ssh)) {
     const next = mergeSshConfig(ssh, buildSshBlock());

@@ -1,17 +1,4 @@
 #!/usr/bin/env bun
-/**
- * korektup – encrypted restic backups of a Coolify server to a Hetzner Storage Box.
- *
- *   korektup               first start: setup wizard · afterwards: menu (full-screen, as root)
- *   korektup setup         run the setup wizard again (answers prefilled)
- *   korektup --rescan      for cron: add new folders/volumes to the backup
- *   korektup --status      status as text (exit code 1 if the last backup failed or is overdue)
- *   korektup upgrade       update to the latest release (--auto: for cron, only if switched on)
- *   korektup uninstall     remove korektup from this server (the backups stay on the Storage Box)
- *   DEV=1 korektup         simulation – nothing is changed
- *
- * Build:  bun run build   →  dist/korektup-linux-x64 (standalone, no bun needed on the server)
- */
 import { rescanCommand } from "./commands/rescan.ts";
 import { guardCommand } from "./commands/guard.ts";
 import { interactiveCommand } from "./commands/setup.ts";
@@ -44,7 +31,6 @@ function usage() {
 }
 
 async function main() {
-  // Language: KOREKTUP_LANG beats the stored setting, which beats the terminal's locale.
   const forced = (process.env.KOREKTUP_LANG ?? "").trim().toLowerCase();
   const stored = cfg.settings?.language;
   setLocale(isLocale(forced) ? forced : isLocale(stored) ? stored : detectLocale());

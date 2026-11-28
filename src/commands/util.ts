@@ -7,7 +7,6 @@ import { c } from "../lib/colors.ts";
  */
 const errLine = (s: string) => { try { writeSync(2, s + "\n"); } catch { /* stderr closed */ } };
 
-/** Prints an error (with an optional hint) and exits with code 1. */
 export function fatal(msg: string, hint?: string): never {
   errLine(`\n  ${c.red("✘")} ${msg}`);
   if (hint) errLine(`  ${c.gray("⎿  " + hint)}`);
@@ -15,7 +14,6 @@ export function fatal(msg: string, hint?: string): never {
   process.exit(1);
 }
 
-/** Prints an error for a CLI command and returns exit code 1. */
 export function fail(msg: string, hint?: string): number {
   errLine(`  ${c.red("✘")} ${msg}`);
   if (hint) errLine(`  ${c.gray("⎿  " + hint)}`);

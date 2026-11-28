@@ -1,18 +1,8 @@
 /**
- * Restore (menu → "Restore"): pick a snapshot, optionally a folder or file inside it, and where
- * to put it – into a new folder (default, nothing is overwritten) or back to its original place.
- *
- * Back to the original place:
- *   - "overwrite": the backed-up files replace the current ones, files added since stay;
- *   - "exact": additionally deletes what is not in the backup (restic ≥ 0.17, `--delete`), so the
- *     folder looks exactly like at backup time. Always limited to the chosen paths (`--include`),
- *     with the backup's own excludes, and a dry run first shows how many files would be deleted.
- * The containers using the restored data are stopped first and started again afterwards (also
- * after an error; an interruption is caught by /opt/korektup/stopped). Meanwhile the restore holds
- * the backup lock, so no backup reads half-restored data.
- *
- * Everything goes through restic with the stored repository settings; the restored files are
- * verified afterwards (`restic restore --verify`).
+ * "overwrite" replaces the backed-up files, "exact" also deletes what is not in the backup
+ * (restic ≥ 0.17 --delete), always limited to the chosen paths and the backup's excludes.
+ * Affected containers are stopped meanwhile (tracked in /opt/korektup/stopped) and the backup
+ * lock is held, so no backup reads half-restored data.
  */
 import { existsSync, readdirSync } from "node:fs";
 import { DEV } from "../constants.ts";
@@ -38,7 +28,6 @@ export interface Snapshot { id: string; short: string; time: number; host: strin
 export interface Entry { name: string; path: string; type: "dir" | "file" | "other"; size?: number }
 type Mode = "folder" | "overwrite" | "exact";
 
-/** Parses `restic snapshots --json`, newest first. */
 export function parseSnapshots(json: string): Snapshot[] {
   let arr: unknown;
   try { arr = JSON.parse(json); } catch { return []; }
@@ -60,7 +49,6 @@ export function parseSnapshots(json: string): Snapshot[] {
   return res.sort((a, b) => b.time - a.time);
 }
 
-/** Parses `restic ls --json <id> <dir>` (one JSON object per line): the direct children of dir. */
 export function parseLs(out: string, dir: string): Entry[] {
   const res: Entry[] = [];
   for (const line of out.split("\n")) {
@@ -75,7 +63,6 @@ export function parseLs(out: string, dir: string): Entry[] {
   return res.sort((a, b) => (a.type === "dir") === (b.type === "dir") ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1);
 }
 
-/** Sum of the file sizes in `restic ls --json --recursive <id> <paths…>`, only below `roots`. */
 export function lsTotal(out: string, roots: string[]): number {
   let sum = 0;
   for (const line of out.split("\n")) {
@@ -88,10 +75,8 @@ export function lsTotal(out: string, roots: string[]): number {
   return sum;
 }
 
-/** `p` is one of `roots` or lies below one of them. */
 export const within = (p: string, roots: string[]) => roots.some((r) => r === "/" || p === r || p.startsWith(r + "/"));
 
-/** Paths `restic restore --dry-run -vv --delete` would delete ("deleted  /path …"). */
 export function dryRunDeletions(out: string): string[] {
   const res: string[] = [];
   for (const line of out.split("\n")) {
@@ -104,7 +89,6 @@ export function dryRunDeletions(out: string): string[] {
 /** The include arguments: every root as a literal path (restic patterns treat * ? [ \ specially). */
 export const includeArgs = (roots: string[]) => roots.flatMap((r) => ["--include", globEscape(r)]);
 
-/** Available bytes in the file system that would hold `dir` (its nearest existing parent), or null. */
 async function freeBytes(dir: string): Promise<number | null> {
   if (DEV) return 40e9;
   let d = dir;
@@ -119,8 +103,6 @@ const fmtTime = (epoch: number) => {
   const d = new Date(epoch * 1000);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
-
-// ── restic calls (with example data in DEV mode) ────────────────────────────────────────────────
 
 const mock = () => DEV && !resticPath();
 
@@ -151,7 +133,6 @@ async function listDir(snap: Snapshot, dir: string): Promise<Entry[]> {
   return parseLs(r.out, dir);
 }
 
-/** Size of what will be restored (null if restic cannot list it). */
 async function restoreSize(snap: Snapshot, roots: string[]): Promise<number | null> {
   if (mock()) return snap.bytes ?? 1e9;
   const r = await run(bin(), ["ls", "--json", "--no-lock", "--recursive", snap.id, ...roots], { env: resticEnv(), timeout: 600000 });
@@ -161,8 +142,6 @@ async function restoreSize(snap: Snapshot, roots: string[]): Promise<number | nu
 /** A choice list that leaves no line in the history (browsing would flood it). */
 const pick = <T>(message: string, opts: Opt<T>[], initial = 0) => ask({ ...selectWidget(message, opts, initial), summary: undefined });
 
-// ── The steps of the screen ─────────────────────────────────────────────────────────────────────
-
 async function chooseSnapshot(snaps: Snapshot[]): Promise<Snapshot> {
   return select(t("restore.whichSnapshot"), snaps.map((s, i) => ({
     label: `${fmtTime(s.time)}  ${c.gray(s.short)}`,
@@ -171,7 +150,6 @@ async function chooseSnapshot(snaps: Snapshot[]): Promise<Snapshot> {
   })));
 }
 
-/** Browses the snapshot. Returns the chosen folder or file, or null for "everything". */
 async function choosePath(snap: Snapshot): Promise<{ path: string; type: "dir" | "file" } | null> {
   const whole = await select(t("restore.what"), [
     { label: t("restore.whole"), value: true, hint: t("restore.wholeHint", { n: snap.paths.length }) },
@@ -214,7 +192,6 @@ async function choosePath(snap: Snapshot): Promise<{ path: string; type: "dir" |
   }
 }
 
-/** Where to: a new folder (default) or the original place (overwrite / exact). */
 async function chooseTarget(snap: Snapshot, isFile: boolean, exactOk: boolean): Promise<{ target: string; mode: Mode }> {
   const def = `/root/korektup-restore/${snap.short}-${stamp()}`;
   const opts: Opt<Mode>[] = [
@@ -236,7 +213,6 @@ async function chooseTarget(snap: Snapshot, isFile: boolean, exactOk: boolean): 
   return { target: target.replace(/\/+$/, ""), mode };
 }
 
-/** Enough room for the restore? A new folder must fit; in place only a warning (files are replaced). */
 async function checkSpace(snap: Snapshot, roots: string[], target: string, mode: Mode) {
   const need = await task(t("restore.space.measuring"), () => restoreSize(snap, roots), { transient: true });
   const free = await freeBytes(mode === "folder" ? target : roots[0]!);
@@ -253,7 +229,6 @@ async function checkSpace(snap: Snapshot, roots: string[], target: string, mode:
   }
 }
 
-/** Exact mode: what would be deleted? Refuses anything outside the chosen paths. */
 async function previewDeletions(args: string[], roots: string[]) {
   if (mock()) { log.dev(`$ restic ${[...args, "--dry-run", "-vv"].join(" ")}`); return; }
   const r = await task(t("restore.exactDryRun"), () => run(bin(), [...args, "--dry-run", "-vv"], { env: resticEnv(), timeout: 3600000 }), { transient: true });
@@ -268,7 +243,6 @@ async function previewDeletions(args: string[], roots: string[]) {
   if (!(await confirm(t("restore.exactConfirm", { n: del.length }), false))) throw new CancelError();
 }
 
-/** The running containers that use the restored data. Asks before they are stopped. */
 async function affectedContainers(roots: string[]): Promise<string[]> {
   const { containers, ok } = await task(t("restore.containers.checking"), () => dockerContainers(), { transient: true });
   if (!ok) log.warn(t("restore.containers.unknown"));
@@ -280,7 +254,6 @@ async function affectedContainers(roots: string[]): Promise<string[]> {
   return names;
 }
 
-/** The restore page. */
 export async function restoreScreen() {
   await withPage(t("restore.title"), async () => {
     let stopped: string[] = [];
@@ -341,7 +314,6 @@ export async function restoreScreen() {
       else if (e instanceof StepError) { log.err(e.message); for (const h of e.hints) log.sub(c.gray(clean(h))); }
       else throw e;
     } finally {
-      // whatever happened: the stopped containers run again, the next backup may start
       if (stopped.length) {
         const failed = await task(t("restore.containers.starting", { n: stopped.length }), () => startContainers(stopped)).catch(() => stopped);
         if (failed.length) { log.err(t("restore.containers.startFailed", { names: failed.join(", ") })); log.sub(c.gray("docker start " + failed.join(" "))); }

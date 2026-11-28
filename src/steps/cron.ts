@@ -1,4 +1,3 @@
-/** Step 12 – nightly backup + regular scan in /etc/cron.d, weekly log rotation. */
 import { existsSync, writeFileSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { scanLabel } from "../config/labels.ts";
@@ -36,7 +35,6 @@ export const cron = defineStep({
       const active = (await run("pgrep", ["-x", "cron"], { timeout: 5000 })).code === 0 || (await run("pgrep", ["-x", "crond"], { timeout: 5000 })).code === 0;
       if (!active) log.warn(t("steps.cron.notRunning"));
     }
-    // From now on a missing backup counts as overdue (--status, menu) – also if none ever ran.
     if (!cfg.scheduledAt) { cfg.scheduledAt = Math.floor(Date.now() / 1000); await saveConfig(); }
     log.ok(t("steps.cron.scheduled", { time: c.accent(S().backupTime), tz: c.gray(`(${timeZone()})`), scan: c.accent(scanLabel(S())) }));
     record(t("steps.cron.record", { time: S().backupTime, scan: scanLabel(S()) }));

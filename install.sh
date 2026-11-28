@@ -1,25 +1,14 @@
 #!/usr/bin/env bash
-# korektup – installer
-#
 #   curl -fsSL https://github.com/lgicc/korektup/releases/latest/download/install.sh | sudo bash
+# Options: KOREKTUP_VERSION=0.1.0 (instead of latest), KOREKTUP_NO_START=1 (install only).
 #
-# Downloads the matching binary of the latest release, checks the release signature (SHA256SUMS.sig,
-# Ed25519, the same key korektup itself uses for updates), verifies the binary against SHA256SUMS
-# and starts the interactive setup. If korektup is already installed, "korektup upgrade" runs instead.
-#
-# Options (environment variables):
-#   KOREKTUP_VERSION=2.0.0   a specific version instead of the latest
-#   KOREKTUP_NO_START=1      only download & install/update, do not open the setup
-#
-# Note: this script itself comes from GitHub. The signature check protects against a tampered
-# binary or checksum file; whoever can change this script could also remove the check. To be sure,
-# compare this file with the one in the repository before running it.
+# The signature check protects against a tampered binary or SHA256SUMS, not against a tampered
+# copy of this script. To be sure, compare it with the one in the repository first.
 set -euo pipefail
 
 REPO="lgicc/korektup"
 INSTALLED="/opt/korektup/korektup"
-# Release signing key – must match RELEASE_PUBKEY in src/keys.ts (checked by the tests,
-# updated by scripts/new-release-key.sh).
+# Must match RELEASE_PUBKEY in src/keys.ts (checked by the tests).
 RELEASE_PUBKEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAvK3HTZUSIuMPewG6itECu8Tp8s3srWZhTKryXEkFaQY=
 -----END PUBLIC KEY-----'
@@ -47,7 +36,6 @@ else
   BASE="https://github.com/$REPO/releases/latest/download"
 fi
 
-# Already installed → the self-update takes over (checks version and checksum, updates backup.sh/cron).
 if [ -x "$INSTALLED" ] && [ -z "${KOREKTUP_VERSION:-}" ] && "$INSTALLED" --help 2>/dev/null | grep -q upgrade; then
   say "korektup is already installed – running upgrade."
   "$INSTALLED" upgrade
@@ -56,7 +44,6 @@ if [ -x "$INSTALLED" ] && [ -z "${KOREKTUP_VERSION:-}" ] && "$INSTALLED" --help 
   exec "$INSTALLED" </dev/tty >/dev/tty 2>&1
 fi
 
-# mktemp -d creates the directory with 0700 for root – nobody else can swap the file.
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -66,7 +53,6 @@ curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" \
   || die "The release has no signature (SHA256SUMS.sig) – aborted, nothing was installed."
 
-# The checksums are only trusted once their signature is valid.
 printf '%s\n' "$RELEASE_PUBKEY" >"$TMP/release.pem"
 base64 -d "$TMP/SHA256SUMS.sig" >"$TMP/sig.bin" 2>/dev/null || die "The release signature is unreadable – aborted, nothing was installed."
 if ! openssl pkeyutl -verify -pubin -inkey "$TMP/release.pem" -rawin -in "$TMP/SHA256SUMS" -sigfile "$TMP/sig.bin" >/dev/null 2>&1; then
@@ -89,7 +75,7 @@ if [ -n "${KOREKTUP_NO_START:-}" ]; then
   exit 0
 fi
 
-# The setup is a full-screen TUI and needs the keyboard – with "curl | bash" stdin is the pipe.
+# With "curl | bash" stdin is the pipe, the TUI needs the terminal.
 [ -e /dev/tty ] || die "No terminal found. Please run it interactively via SSH."
 say "Starting setup – on first start the program installs itself to /opt/korektup."
 # Not via exec: the trap cleans up the download afterwards.

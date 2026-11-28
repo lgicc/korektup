@@ -11,18 +11,15 @@ import { log, StepError } from "../ui/page.ts";
 import { t } from "../i18n/index.ts";
 import { onExit } from "../ui/screen.ts";
 
-/** Running child processes – terminated when korektup exits or the user aborts with ctrl+c. */
 const children = new Set<ChildProcess>();
 onExit(() => { for (const ch of children) { try { ch.kill("SIGTERM"); } catch { /* already gone */ } } });
 
 export interface Res { code: number; out: string; err: string }
 export interface RunOpts {
   input?: string; timeout?: number; onLine?: (l: string) => void; env?: Record<string, string>; signal?: AbortSignal;
-  /** Own session without a controlling terminal (setsid) – e.g. so ssh cannot prompt on /dev/tty. */
   detached?: boolean;
 }
 
-/** Runs a command without a shell. */
 export function run(cmd: string, args: string[], o: RunOpts = {}): Promise<Res> {
   return new Promise((resolve) => {
     let so = "";
@@ -58,7 +55,6 @@ export function run(cmd: string, args: string[], o: RunOpts = {}): Promise<Res> 
   });
 }
 
-/** A command that changes something – only shown in DEV mode. */
 export async function act(cmd: string, args: string[], o: RunOpts = {}): Promise<Res> {
   if (DEV) {
     const envs = o.env ? Object.entries(o.env).map(([k, v]) => `${k}=${shq(v)} `).join("") : "";
@@ -69,7 +65,6 @@ export async function act(cmd: string, args: string[], o: RunOpts = {}): Promise
   return run(cmd, args, o);
 }
 
-/** Throws a StepError if the command failed. */
 export function must(r: Res, what: string): Res {
   if (r.code !== 0) {
     const detail = r.err.trim() ? ": " + lastLines(r.err, 3) : "";

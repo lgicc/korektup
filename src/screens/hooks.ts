@@ -1,10 +1,3 @@
-/**
- * Settings → "Own scripts": the pre-/post-backup hooks in /opt/korektup/hooks.
- *
- * backup.sh runs them only if they are regular, executable files owned by root that nobody else
- * can write (otherwise refused with a warning). korektup never writes their content except for
- * an empty template – what they do is up to the server's admin.
- */
 import { existsSync, lstatSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { t } from "../i18n/index.ts";
@@ -46,7 +39,6 @@ const template = (h: Hook) => [
   "",
 ].join("\n");
 
-/** Shows the hooks and their rules; offers to create the missing ones as empty templates. */
 export async function hooksMenu() {
   emit("");
   for (const h of HOOKS) {

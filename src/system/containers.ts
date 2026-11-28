@@ -12,7 +12,6 @@ import { readSafe, which } from "../lib/fsutil.ts";
 import { lastLines } from "../lib/text.ts";
 import { act } from "./process.ts";
 
-/** Containers korektup stopped and has not started again (from an interrupted run, too). */
 export const stoppedContainers = (): string[] =>
   [...new Set(readSafe(P.stopped).split("\n").map((l) => l.trim()).filter((l) => RE_CONTAINER.test(l)))];
 
@@ -24,23 +23,19 @@ function writeStopped(names: string[]) {
   } catch { /* the list is a safety net, not required */ }
 }
 
-/** Stops the containers (in parallel, up to 2 min each). Returns the ones that are stopped now. Throws on failure. */
 export async function stopContainers(names: string[]): Promise<string[]> {
   if (!names.length) return [];
   if (!which("docker") && !DEV) throw new Error("docker not found");
-  // listed before stopping: if korektup dies during `docker stop`, they are still started again
   writeStopped([...stoppedContainers(), ...names]);
   const r = await act("docker", ["stop", "-t", "120", ...names], { timeout: 600000 });
   if (r.code !== 0) throw new Error(lastLines(r.err, 2) || `docker stop: exit code ${r.code}`);
   return names;
 }
 
-/** Starts the containers again. Returns the ones that could not be started (they stay in the list). */
 export async function startContainers(names: string[]): Promise<string[]> {
   const failed: string[] = [];
   for (const n of names) {
     const r = await act("docker", ["start", n], { timeout: 120000 });
-    // a container that no longer exists (e.g. redeployed meanwhile) has nothing to start
     if (r.code !== 0 && !/no such container/i.test(r.err)) failed.push(n);
   }
   const done = new Set(names.filter((n) => !failed.includes(n)));

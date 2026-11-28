@@ -83,8 +83,8 @@ describe("recovery and versions (DEV)", () => {
   test("downgrade: only after a warning and an explicit yes (default no)", () => {
     const o = scenario("downgrade");
     const s = text(o);
-    expect(s).toContain("Going back to v1.9.2");
-    expect(s).toContain("v1.9.2 would now be installed");
+    expect(s).toContain("Going back to v0.0.1");
+    expect(s).toContain("v0.0.1 would now be installed");
     expect(o.result).toBe(false); // DEV: nothing installed, korektup keeps running
   }, 120000);
 

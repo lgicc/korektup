@@ -8,19 +8,19 @@ All you need is [Bun](https://bun.sh).
 
 ```bash
 bun install
-bun run dev          # DEV=1 – simulation, nothing is changed (works on Windows & macOS too)
+bun run dev          # DEV=1: simulation, nothing is changed (works on Windows & macOS too)
 bun test             # unit tests; on Linux/WSL also real runs of backup.sh with fake restic/curl
 bun run typecheck
 bun run build        # typecheck + tests + standalone binaries in dist/
 ```
 
-Try the interface in German with `KOREKTUP_LANG=de bun run dev`. DEV writes nothing, so every start looks like the first one (setup wizard) – `KOREKTUP_DEV_MENU=1 bun run dev` opens the menu directly. In DEV, tab fills every input with its example (masked fields get `dev-password`), so you can click through without typing.
+Try the interface in German with `KOREKTUP_LANG=de bun run dev`. DEV writes nothing, so every start looks like the first one (setup wizard). `KOREKTUP_DEV_MENU=1 bun run dev` opens the menu directly. In DEV, tab fills every input with its example (masked fields get `dev-password`), so you can click through without typing.
 
 There are no runtime dependencies, and it should stay that way.
 
 ## Project structure
 
-The code is layered: a module only imports from its own layer or the ones above it in this list, so there are no import cycles. (`ui` must not import `system` – cleanup on exit is registered the other way round, via `onExit()`.)
+The code is layered: a module only imports from its own layer or the ones above it in this list, so there are no import cycles. (`ui` must not import `system`; cleanup on exit is registered the other way round, via `onExit()`.)
 
 ```
 src/
@@ -34,7 +34,7 @@ src/
 ├── config/              config.json schema + validation, the shared cfg object, labels
 ├── services/            domain logic: ssh, restic, path scan, mail, self-install
 ├── generators/          files korektup writes: backup.sh, cron, launcher, restic.env
-├── steps/               the 12 setup steps – one file each – plus the engine that runs them
+├── steps/               the 12 setup steps (one file each) plus the engine that runs them
 ├── screens/             wizard (questions → review → run), menu, settings, e-mail reports, help, summary
 └── commands/            interactive (wizard / menu), --rescan, --status, upgrade
 tests/                   one test file per area; helpers/sandbox.ts runs backup.sh for real
@@ -46,12 +46,12 @@ tests/                   one test file per area; helpers/sandbox.ts runs backup.
 2. Add the id to `StepId` in `src/steps/types.ts` and the step to `STEPS` in `src/steps/index.ts`.
 3. Add `steps.<id>.title`, `.short` and `.desc` (plus your messages) to **every** locale file.
 
-`check()` must be side-effect free and fast; `run(auto)` changes the system. With `auto` (the wizard) it must not ask anything – the answers come from `ask*()` functions in the step file, collected up front and handed over via `preset`. Changes go only through `act()`, `writeFileAct()`, `copyAct()` & co., so DEV mode only *shows* what would happen. If the step needs a question, add it as a section in `src/screens/wizard.ts`.
+`check()` must be side-effect free and fast; `run(auto)` changes the system. With `auto` (the wizard) it must not ask anything: the answers come from `ask*()` functions in the step file, collected up front and handed over via `preset`. Changes go only through `act()`, `writeFileAct()`, `copyAct()` & co., so DEV mode only *shows* what would happen. If the step needs a question, add it as a section in `src/screens/wizard.ts`.
 
 ## Translations
 
 - `src/i18n/en.json` defines every key. A typo in `t("…")` is a compile error.
-- Other locales must have exactly the same keys and the same `{placeholders}` – `tests/i18n.test.ts` checks this.
+- Other locales must have exactly the same keys and the same `{placeholders}`; `tests/i18n.test.ts` checks this.
 - Plurals use `one` / `other` children and are read with `tn(key, count)`.
 - Texts under `script.*` end up in the generated `backup.sh`. Write them as plain text: they are always escaped, so they can never run shell code.
 
@@ -66,17 +66,21 @@ tests/                   one test file per area; helpers/sandbox.ts runs backup.
 
 ## Publishing a release (maintainers)
 
-1. Bump the version in `package.json` **and** `VERSION` in `src/constants.ts` (a test checks they match).
-2. Commit, tag and push:
-   ```bash
-   git tag v2.1.0 && git push origin main v2.1.0
-   ```
-3. `.github/workflows/release.yml` checks tag and version, tests, builds both binaries, writes `SHA256SUMS` and creates a **draft** release together with `install.sh`. Drafts are invisible to servers.
-4. Sign and publish it from your machine – the signing key never goes to GitHub:
-   ```bash
-   scripts/sign-release.sh v2.1.0          # key: ~/.config/korektup/release-signing.key (or $KOREKTUP_SIGNING_KEY)
-   ```
-   It checks the binaries against `SHA256SUMS`, signs it (`SHA256SUMS.sig`, Ed25519), verifies the signature against the public key in `src/keys.ts`, uploads it and publishes the release. korektup refuses updates without a valid signature. A new key: `scripts/new-release-key.sh` – sign the next release with the *old* key, since servers only know the new one after updating once.
+One command, from a clean, pushed `main` (works on Windows, macOS and Linux, needs `bun`, `git` and a logged-in `gh`):
+
+```bash
+bun run release 2.1.0        # or: patch | minor | major   (npm run release 2.1.0 works too)
+```
+
+The signing key goes into `release-signing.key` in the repo folder (gitignored, keep a copy in your password manager). Other places: `~/.config/korektup/release-signing.key`, `$KOREKTUP_SIGNING_KEY` or a path as 2nd argument.
+
+It checks everything up front (branch, clean tree, in sync with origin, tag is new, signing key readable), asks once, then:
+
+1. bumps `package.json` and `VERSION` in `src/constants.ts`, commits `Release v2.1.0`, tags and pushes,
+2. waits for `.github/workflows/release.yml`, which checks tag and version, tests, builds both binaries, writes `SHA256SUMS` and creates a **draft** release with `install.sh` (drafts are invisible to servers),
+3. signs `SHA256SUMS` on your machine (`SHA256SUMS.sig`, Ed25519, the key never goes to GitHub), verifies it against the public key in `src/keys.ts`, uploads it and publishes the release. korektup refuses updates without a valid signature.
+
+Do **not** use GitHub's "Draft a new release" button, it publishes an unsigned release. If the workflow fails, the script prints how to delete the tag; rerun with the same version afterwards. To retry only the signing of an existing draft: `bun scripts/sign-release.mjs v2.1.0`. A new key: `npm run generate:release-key`, then sign the next release with the *old* key, since servers only know the new one after updating once.
 
    Servers pick it up with `korektup upgrade`, or overnight if automatic updates are switched on (`upgrade --auto` from cron). Every release goes out to those servers on its own, so only tag what is ready. A new **major** version is only installed automatically on servers set to "all new versions". Use one when an update needs manual steps.
 

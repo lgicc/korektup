@@ -1,31 +1,22 @@
-/**
- * Static configuration: version, file locations, fixed identifiers.
- * Nothing in here has side effects beyond reading the environment.
- */
 import os from "node:os";
 import path from "node:path";
 
 /** Must match `version` in package.json (checked by a test and the release workflow). */
-export const VERSION = "2.0.0";
-/** GitHub repository that `korektup upgrade` pulls releases from. */
+export const VERSION = "0.1.0";
 export const REPO = "lgicc/korektup";
 
 const DEV_RAW = (process.env.DEV ?? "").trim().toLowerCase();
-/** Simulation mode: every change is only shown, nothing is written or executed. */
 export const DEV = DEV_RAW !== "" && !["0", "false", "no", "off"].includes(DEV_RAW);
 export const ARGS = process.argv.slice(2);
 
-/** true when running as a standalone binary built with `bun build --compile`. */
 export const COMPILED =
   /\$bunfs|~BUN/i.test(decodeURIComponent(import.meta.url)) ||
   (!!process.versions.bun && !/^(bun|node)(\.exe)?$/i.test(path.basename(process.execPath)));
 
 export const INSTALL_DIR = "/opt/korektup";
 
-/** Every file korektup reads or writes on the server. */
 export const P = {
   installDir: INSTALL_DIR,
-  /** The installed copy of the compiled executable */
   installExe: `${INSTALL_DIR}/korektup`,
   tmp: `${INSTALL_DIR}/tmp`,
   config: `${INSTALL_DIR}/config.json`,
@@ -44,32 +35,24 @@ export const P = {
   logrotate: "/etc/logrotate.d/korektup",
   log: "/var/log/korektup.log",
   backupLock: "/run/korektup.lock",
-  /** Live progress of a running backup (written by backup.sh, read by the menu) */
   progress: "/run/korektup.progress",
   setupLock: "/run/korektup-setup.lock",
-  /** PID of a running update (korektup or restic). It holds backupLock meanwhile. */
   updating: "/run/korektup.updating",
   /** Backup paths that were missing at the last backup ("<epoch> <path>" per line, by backup.sh) */
   missing: `${INSTALL_DIR}/missing`,
-  /** When backup.sh last pruned the repository (epoch seconds) */
   pruned: `${INSTALL_DIR}/pruned`,
-  /** Cached "latest version" lookups (GitHub API), so --status/monitoring does not hammer it */
   latestCache: `${INSTALL_DIR}/latest.json`,
   /** When the last integrity check ran and which part of the data is next ("<epoch> <part>") */
   checked: `${INSTALL_DIR}/checked`,
   /** Storage Box disk space ("<epoch> <size> <used> <avail> <use%>", by backup.sh and the menu) */
   space: `${INSTALL_DIR}/space`,
-  /** Containers korektup stopped and has not started again yet (one name per line) */
   stopped: `${INSTALL_DIR}/stopped`,
-  /** Own scripts run before / after every backup (pre-backup, post-backup) */
   hooksDir: `${INSTALL_DIR}/hooks`,
   resticBin: "/usr/local/bin/restic",
   coolify: "/data/coolify",
 } as const;
 
-/** Host alias in /root/.ssh/config that restic uses to reach the Storage Box. */
 export const SSH_ALIAS = "storagebox";
-/** restic tag on every snapshot. */
 export const TAG = "coolify";
 /**
  * Written into every generated file. Used to recognise "our" files, so it must never be

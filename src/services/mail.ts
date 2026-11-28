@@ -10,7 +10,6 @@ import { curlQuote } from "../lib/shell.ts";
 import { makeTmpDir } from "../system/fs.ts";
 import { act, type Res } from "../system/process.ts";
 
-/** curl config file with the SMTP account. */
 export function smtpConf(m: MailCfg, password: string): string {
   const L = [
     `# ${MARKER} – SMTP credentials, root only (0600)`,
@@ -21,7 +20,6 @@ export function smtpConf(m: MailCfg, password: string): string {
   return L.join("\n") + "\n";
 }
 
-/** Reads the stored SMTP password from an existing smtp.conf (for "keep unchanged"). */
 export function smtpPasswordFrom(conf: string): string | null {
   const m = /^user = "((?:[^"\\]|\\.)*)"\s*$/m.exec(conf);
   if (!m) return null;
@@ -30,7 +28,6 @@ export function smtpPasswordFrom(conf: string): string | null {
   return i >= 0 ? raw.slice(i + 1) : null;
 }
 
-/** Complete RFC 5322 message; the body is base64 so any language/charset is safe. */
 export function buildMail(from: string, to: string[], subject: string, body: string): string {
   const b64 = Buffer.from(body, "utf8").toString("base64").replace(/(.{76})/g, "$1\n");
   return [

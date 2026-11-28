@@ -4,13 +4,10 @@ import { template, type MessageKey } from "../i18n/index.ts";
 /** restic patterns (--exclude/--include) use * ? [ \\ – a literal path must escape them. */
 export const globEscape = (p: string) => p.replace(/[*?[\\]/g, "\\$&");
 
-/** Single-quoted shell word (only when needed). */
 export const shq = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
-/** Escapes text for use inside a bash double-quoted string (", \, $, ` are escaped). */
 export const bqInner = (s: string) => s.replace(/(["\\$`])/g, "\\$1");
 
-/** Bash string in double quotes. */
 export const bq = (s: string) => `"${bqInner(s)}"`;
 
 /**

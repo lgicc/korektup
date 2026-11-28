@@ -1,10 +1,4 @@
-/**
- * `korektup --status` – plain-text status, e.g. for monitoring. Exit code 1 if the last backup
- * failed or is overdue (also: none ever ran although one is scheduled for more than 36 h).
- *
- * Fast by default (fit for a monitoring loop): only local checks, version lookups cached for 12 h.
- * `--status --full` also logs in to the Storage Box, opens the repository and scans for new folders.
- */
+/** Exit 1 if the last backup failed or is overdue. Local checks only, unless --full. */
 import { ARGS, DEV, HOSTNAME, VERSION } from "../constants.ts";
 import { autoUpdateLabel, settingsSummary } from "../config/labels.ts";
 import { S } from "../config/store.ts";
@@ -33,7 +27,6 @@ export async function statusCommand(): Promise<number> {
     console.log(`  ${pad(`[${label}]`, labelW)} ${pad(s.title, titleW)}${st.note ?? ""}`);
   }
   console.log(`\n  ${strip(statusLine())}`);
-  // Not an error (exit code stays 0), but worth saying plainly: there is no backup yet.
   if (!backup.state && !backupOverdue()) {
     const cron = satisfied(status.get("cron"));
     console.log(`  ▲ ${t(cron ? "status.noBackupYetNext" : "status.noBackupYet", { when: nextRun(S().backupTime) })}`);

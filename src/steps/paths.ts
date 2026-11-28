@@ -1,4 +1,3 @@
-/** Step 9 – choose what to back up. Everything found is preselected. */
 import { existsSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { readSafe } from "../lib/fsutil.ts";
@@ -16,7 +15,6 @@ import { defineStep } from "./types.ts";
 
 export interface PathSelection { paths: string[]; excluded: string[]; known: string[] }
 
-/** Paths backup.sh found missing, with the epoch since when (from /opt/korektup/missing). */
 export function missingSince(): Map<string, number> {
   const m = new Map<string, number>();
   for (const line of readSafe(P.missing).split("\n")) {
@@ -27,19 +25,13 @@ export function missingSince(): Map<string, number> {
   return m;
 }
 
-/** Backed-up paths that do not exist right now. */
 export const missingPaths = () => (DEV ? [] : (cfg.paths ?? []).filter((p) => !existsSync(p)));
 
-/** How many of the found paths are selected (a deselected parent folder deselects everything below). */
 export function countSelected(sel: { known?: string[]; excluded?: string[] }): number {
   const ex = new Set(sel.excluded ?? []);
   return (sel.known ?? []).filter((p) => !covered(p, ex)).length;
 }
 
-/**
- * Scans and lets the user pick – grouped like Coolify: project › environment › resource › folders.
- * Everything is selected unless it was deselected before. `prev` decides what counts as new.
- */
 export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<PathSelection> {
   const items = await task(t("steps.paths.scanning"), () => scanPaths(), { doneLabel: (it) => t("steps.paths.found", { n: it.length }) });
   if (!items.length) throw new StepError(t("steps.paths.nothingFound"), [t("steps.paths.nothingFoundHint")]);
@@ -52,8 +44,6 @@ export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<Path
     badge: [known.size && !covered(it.path, known) ? newBadge : "", it.badge ?? ""].filter(Boolean).join(" ") || undefined,
     checked: !covered(it.path, excluded),
   }));
-  // Selected earlier but not found by this scan: missing right now (skipped by backup.sh), or no
-  // longer offered. Shown, so they can be deselected – a parent folder of found items is not one.
   const found = new Set(items.map((i) => i.path));
   const roots = new Set(items.map((i) => i.root).filter((r): r is string => !!r));
   const since = missingSince();
@@ -82,7 +72,6 @@ export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<Path
   };
 }
 
-/** Saves the selection; true if what is backed up changed. */
 export async function savePaths(sel: PathSelection): Promise<boolean> {
   const before = JSON.stringify([cfg.paths ?? [], cfg.excluded ?? []]);
   Object.assign(cfg, sel);
@@ -97,7 +86,6 @@ export const paths = defineStep({
   touches: () => [P.config, P.script],
   async check() {
     if (!cfg.paths?.length) return { state: "ready", note: t("steps.paths.open", { n: scan.items.length }) };
-    // A warning only once backup.sh has skipped a path at two backups in a row.
     const gone = missingPaths();
     if (gone.length) {
       const since = missingSince();

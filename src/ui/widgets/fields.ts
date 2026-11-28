@@ -1,8 +1,3 @@
-/**
- * Multi-field input form: every field is visible at once and edited in place.
- * tab / ↑↓ move between fields, ←→ change a choice, enter goes to the next field and – on the
- * last row – submits. Resolves with the final values (empty text fields resolved to their default).
- */
 import { DEV } from "../../constants.ts";
 import { t } from "../../i18n/index.ts";
 import { c } from "../../lib/colors.ts";
@@ -13,27 +8,20 @@ import type { Opt } from "./choice.ts";
 import { DEV_PASSWORD } from "./input.ts";
 import { LineEditor } from "./line.ts";
 
-/** Reads another field's value (empty text already replaced by its default). */
 export type Get = (id: string) => string;
 
 export interface Field {
   id: string;
   label: string;
-  /** Makes it a choice field (←→ cycles); without, it is a text field. */
   options?: Opt<string>[];
-  /** Initial text, or the initially chosen option value. */
   value?: string;
-  /** Text fields: used when left empty, shown as gray ghost text. */
   default?: (get: Get) => string | undefined;
-  /** Example shown in empty text fields (not used as value – except in DEV mode). */
   placeholder?: string;
   mask?: boolean;
   hint?: (get: Get) => string | undefined;
-  /** Text fields: empty is allowed (after applying the default). */
   optional?: (get: Get) => boolean;
   hidden?: (get: Get) => boolean;
   validate?: (v: string, get: Get) => string | null | undefined;
-  /** Called after a choice changed; `set` replaces another text field's content. */
   onChange?: (get: Get, set: (id: string, text: string) => void) => void;
 }
 
@@ -57,7 +45,6 @@ export function fieldsWidget(o: FieldsOpts): Widget<Record<string, string>> {
     const v = editors.get(f.id)!.text;
     return f.mask ? v : v.trim();
   };
-  // DEV only: the example (or a dummy password) counts as default – a simulated run needs no typing.
   const fallback = (f: Field) => f.default?.(get) || (DEV ? f.placeholder ?? (f.mask && !f.optional?.(get) ? DEV_PASSWORD : undefined) : undefined) || "";
   const get: Get = (id) => {
     const f = byId.get(id)!;

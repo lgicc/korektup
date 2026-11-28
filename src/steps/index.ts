@@ -1,8 +1,4 @@
-/**
- * All setup steps in the order they are shown and run.
- * To add a step: create a file with `defineStep({...})`, add its id to StepId in types.ts,
- * add `steps.<id>.title/short/desc` to the locales, and list it here.
- */
+/** To add a step: defineStep in a new file, its id in StepId (types.ts), steps.<id>.* in the locales, then list it here. */
 import { cron } from "./cron.ts";
 import { creds } from "./creds.ts";
 import { harden } from "./harden.ts";
@@ -21,7 +17,6 @@ export const STEPS: Step[] = [harden, creds, sshKey, sshConfig, upload, restic, 
 
 export const stepById = (id: StepId) => STEPS.find((s) => s.id === id)!;
 
-/** All steps that (also indirectly) depend on id. */
 export function dependents(id: StepId): StepId[] {
   const res = new Set<StepId>();
   let grew = true;

@@ -1,4 +1,3 @@
-/** Settings form: schedule, retention, scan, excludes, own folders, containers to stop, hooks, integrity check, auto-update, language, e-mail reports. */
 import { existsSync } from "node:fs";
 import { DEV, P, VERSION } from "../constants.ts";
 import { autoUpdateLabel, scanLabel, settingsSummary } from "../config/labels.ts";
@@ -19,21 +18,16 @@ import { mailMenu, mailSummary } from "./mail.ts";
 import { showRecovery } from "./recovery.ts";
 import { chooseVersion } from "./version.ts";
 
-/** What the settings page can end with besides saving: the wizard, uninstall, or exit (another version was installed). */
 export type SettingsExit = "wizard" | "uninstall" | "exit";
 
 type KeepKey = "keepDaily" | "keepWeekly" | "keepMonthly" | "keepYearly";
 
-/** The current settings as an editable copy (language filled in). */
 export const currentSettings = (): Settings => copySettings({ ...S(), language: S().language ?? locale() });
 
-/** A copy whose lists can be edited without touching the original. */
 const copySettings = (s: Settings): Settings => ({ ...s, excludes: [...s.excludes], extraPaths: [...s.extraPaths], stopContainers: [...s.stopContainers] });
 
-/** System folders that are no data (or the whole disk) – not allowed as an own folder. */
 const NOT_DATA = /^\/(?:$|proc(?:\/|$)|sys(?:\/|$)|dev(?:\/|$)|run(?:\/|$)|tmp$)/;
 
-/** An own folder: absolute, existing, not a system folder. Null if fine, else the reason. */
 export function extraPathProblem(v: string, exists: (p: string) => boolean = existsSync): string | null {
   const p = v.length > 1 ? v.replace(/\/+$/, "") : v;
   if (!isSafePath(p) || NOT_DATA.test(p)) return t("settings.input.extraInvalid");
@@ -41,13 +35,11 @@ export function extraPathProblem(v: string, exists: (p: string) => boolean = exi
   return null;
 }
 
-/** Which containers stop during the backup: all containers of the server, the chosen ones ticked. */
 async function chooseStopContainers(current: string[]): Promise<string[]> {
   const found = await task(t("settings.stop.loading"), () => containerChoices(), { transient: true });
   const names = new Set(found.map((x) => x.name));
   const items = [
     ...found.map((x) => ({ label: x.name, value: x.name, hint: x.hint, badge: x.db ? "DB" : undefined, checked: current.includes(x.name), tree: x.tree })),
-    // chosen earlier, but not found now (e.g. redeployed under a new name) – stays until unticked
     ...current.filter((n) => !names.has(n)).map((n) => ({ label: n, value: n, hint: t("settings.stop.notFound"), checked: true, tree: [t("settings.stop.missingGroup")] })),
   ];
   if (!items.length) { log.info(t("settings.stop.none")); return current; }
@@ -77,11 +69,6 @@ function preview(d: Settings, dirty: boolean): string[] {
   ];
 }
 
-/**
- * The settings form on the current page. Returns the edited settings, or null if discarded.
- * `full` adds the e-mail section (applied immediately – it is not part of the draft), the language
- * and – tucked away at the end – "run the setup wizard again", which returns "wizard".
- */
 export function editSettings(initial: Settings, o: { saveLabel: string; full: true }): Promise<Settings | null | SettingsExit>;
 export function editSettings(initial: Settings, o: { saveLabel: string; full?: false }): Promise<Settings | null>;
 export async function editSettings(initial: Settings, o: { saveLabel: string; full?: boolean }): Promise<Settings | null | SettingsExit> {
@@ -190,14 +177,12 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
   }
 }
 
-/** Stores settings, switches the language and brings backup.sh / cron up to date. */
 export async function applySettings(next: Settings) {
   cfg.settings = copySettings(next);
   if (next.language && next.language !== locale()) setLocale(next.language);
   await saveConfig();
 }
 
-/** The settings page. Returns "wizard" / "uninstall" / "exit" if the user chose one of those. */
 export async function settingsScreen(): Promise<SettingsExit | undefined> {
   let exit: SettingsExit | undefined;
   await withPage(t("settings.title"), async () => {

@@ -1,4 +1,3 @@
-/** Network helpers: TCP reachability, GitHub releases, verified downloads. */
 import { createHash, verify } from "node:crypto";
 import net from "node:net";
 import { existsSync, writeFileSync } from "node:fs";
@@ -19,7 +18,6 @@ export function tcpReachable(host: string, port: number, ms = 5000): Promise<boo
 
 const latestCache = new Map<string, string | null>();
 
-/** Lookups older than this are refreshed when a cached answer is acceptable (--status, checks). */
 export const LATEST_MAX_AGE = 12 * 3600;
 
 type DiskCache = Record<string, { v: string; at: number }>;
@@ -34,11 +32,7 @@ function writeDiskCache(repo: string, v: string) {
   } catch { /* only a cache */ }
 }
 
-/**
- * Latest release version (without "v") of a GitHub repo; null on error. Cached per process, and
- * with `maxAge` (seconds) also on disk – so `korektup --status` in a monitoring loop does not run
- * into GitHub's rate limit. Updates themselves always ask GitHub (maxAge 0).
- */
+/** Cached on disk with `maxAge`, so --status in a monitoring loop stays under GitHub's rate limit. */
 export async function latestRelease(repo: string, timeout = 8000, maxAge = 0): Promise<string | null> {
   if (latestCache.has(repo)) return latestCache.get(repo)!;
   if (maxAge > 0) {
@@ -59,7 +53,6 @@ export async function latestRelease(repo: string, timeout = 8000, maxAge = 0): P
 
 export interface ReleaseInfo { version: string; date?: string }
 
-/** Published releases of a repo (newest first, no drafts/pre-releases); null on error. */
 export async function listReleases(repo: string, timeout = 10000): Promise<ReleaseInfo[] | null> {
   try {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=30`, { headers: UA, signal: AbortSignal.timeout(timeout) });
@@ -78,14 +71,8 @@ export async function listReleases(repo: string, timeout = 10000): Promise<Relea
 
 export class DownloadError extends Error {}
 
-/** Checks the SHA256SUMS of a release before any checksum in it is trusted. Throws DownloadError. */
 export type SumsVerifier = (sums: Buffer, base: string) => Promise<void>;
 
-/**
- * Downloads `base/file` and verifies it against `base/SHA256SUMS` of the same release. The
- * checksums alone only protect against corrupted downloads – `verifySums` additionally checks
- * their signature, which protects against a tampered release.
- */
 export async function downloadVerified(base: string, file: string, timeout = 300000, verifySums?: SumsVerifier): Promise<Buffer> {
   const sumsRes = await fetch(`${base}/SHA256SUMS`, { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!sumsRes.ok) throw new DownloadError(t("system.download.noSums", { status: sumsRes.status }));
@@ -100,7 +87,6 @@ export async function downloadVerified(base: string, file: string, timeout = 300
   return buf;
 }
 
-/** true if `sig` (base64) is a valid Ed25519 signature of `data` by `pubkey` (PEM). */
 export function validSignature(data: Buffer, sigB64: string, pubkey = RELEASE_PUBKEY): boolean {
   try {
     const sig = Buffer.from(sigB64.trim(), "base64");
@@ -108,7 +94,6 @@ export function validSignature(data: Buffer, sigB64: string, pubkey = RELEASE_PU
   } catch { return false; }
 }
 
-/** korektup releases: SHA256SUMS.sig must be signed with the release key built into this binary. */
 export const verifyReleaseSignature: SumsVerifier = async (sums, base) => {
   const r = await fetch(`${base}/SHA256SUMS.sig`, { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new DownloadError(t("system.download.noSig", { status: r.status }));
