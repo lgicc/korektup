@@ -12,7 +12,6 @@ export interface Settings {
   excludes: string[];
   extraPaths: string[];
   stopContainers: string[];
-  /** docker save the images built on this server (no registry digest) into every backup */
   saveImages: boolean;
   /** Retention of the snapshots made after every Coolify database dump. */
   dumpKeepHourly: number;
@@ -62,16 +61,9 @@ export interface Config {
   paths?: string[];
   excluded?: string[];
   known?: string[];
-  /**
-   * Fixed name the snapshots are kept under (restic --host). Only set when this server took over
-   * the backups of another one (recovery after a server loss) – otherwise the hostname is used.
-   */
+  /** restic --host of the snapshots, when it is not simply the hostname (e.g. after a server move). */
   hostTag?: string;
-  /**
-   * Since when (epoch seconds) this server backs up under `hostTag`. Snapshots of another machine
-   * under the same name that are newer than this mean two servers use one name – then neither
-   * applies the retention (it would delete the other's backups).
-   */
+  /** Epoch seconds. Newer snapshots of another machine under `hostTag` pause retention (--retention-guard). */
   hostTagSince?: number;
   scheduledAt?: number;
   settings?: Partial<Settings>;
@@ -87,7 +79,7 @@ export const RE_CONTAINER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 export const RE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const RE_MAIL = /^[^\s@<>"',;:\\()[\]]+@[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i;
 export const RE_SMTP_USER = /^[^\s:"\\]+$/;
-/** http(s) URL without spaces, quotes or shell-special characters (it ends up in backup.sh and curl). */
+/** http(s) URL without spaces or quotes; backup.sh gets it through bq() like every other value. */
 export const RE_URL = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~!&()*+,;=:@%/?-]*)?$/;
 
 export function isSafePath(p: unknown): p is string {

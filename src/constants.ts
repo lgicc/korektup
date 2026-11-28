@@ -54,9 +54,8 @@ export const P = {
   space: `${INSTALL_DIR}/space`,
   stopped: `${INSTALL_DIR}/stopped`,
   /** Image of every container at backup time, written by backup.sh into each snapshot (see services/images.ts) */
+  imagesUsed: `${INSTALL_DIR}/images-used.json`,
   images: `${INSTALL_DIR}/images.tsv`,
-  /** Where versions before image snapshots saved the tars, inside the main snapshot. */
-  imagesDir: `${INSTALL_DIR}/images`,
   hooksDir: `${INSTALL_DIR}/hooks`,
   resticBin: "/usr/local/bin/restic",
   coolify: "/data/coolify",
@@ -66,21 +65,13 @@ export const SSH_ALIAS = "storagebox";
 export const TAG = "coolify";
 /** One snapshot per self-built image, file "/<id hex>.tar" (save_images in generators/backup-script.ts). */
 export const IMAGE_TAG = "korektup-image";
-/**
- * Written into every generated file. Used to recognise "our" files, so it must never be
- * translated or changed.
- */
+/** Recognises korektup's own generated files: never translate or change it. */
 export const MARKER = "managed by korektup";
 /** PATH used when running as root, so no binary from a user-writable directory is ever executed. */
 export const SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin";
 export const UA = { "User-Agent": "korektup", Accept: "application/vnd.github+json" };
 
-/**
- * Host key fingerprints published by Hetzner for Storage Boxes
- * (https://docs.hetzner.com/storage/storage-box/general/ → "SSH host keys", as of 2026-11-27).
- * A scanned key matching one of these is accepted without asking; otherwise the user must
- * confirm the fingerprint themselves.
- */
+/** Hetzner's published Storage Box host keys (HETZNER_FP_URL → "SSH host keys", as of 2026-11-27). */
 export const HETZNER_FINGERPRINTS = new Set([
   "SHA256:XqONwb1S0zuj5A1CDxpOSuD2hnAArV1A3wKY7Z3sdgM", // ED25519
   "SHA256:EMlfI8GsRIfpVkoW1H2u0zYVpFGKkIMKHFZIRkf2ioI", // RSA

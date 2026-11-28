@@ -4,7 +4,7 @@ import { readSafe } from "../lib/fsutil.ts";
 import { clean } from "../lib/text.ts";
 import { cfg, S, saveConfig } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
-import { computeSizes, covered, isDumpItem, scanPaths, selectionToPaths, withDumps, type ScanItem } from "../services/scan.ts";
+import { computeSizes, covered, isDumpItem, scanAll, selectionToPaths, withDumps, type ScanItem } from "../services/scan.ts";
 import { record } from "../system/session.ts";
 import { ask, log, StepError, task } from "../ui/page.ts";
 import { invalidate } from "../ui/screen.ts";
@@ -33,7 +33,7 @@ export function countSelected(sel: { known?: string[]; excluded?: string[] }): n
 }
 
 export async function askPaths(prev: Partial<PathSelection> = cfg): Promise<PathSelection> {
-  const items = await task(t("steps.paths.scanning"), () => scanPaths(), { doneLabel: (it) => t("steps.paths.found", { n: it.length }) });
+  const items = await task(t("steps.paths.scanning"), async () => (await scanAll()).items, { doneLabel: (it) => t("steps.paths.found", { n: it.length }) });
   if (!items.length) throw new StepError(t("steps.paths.nothingFound"), [t("steps.paths.nothingFoundHint")]);
   scan.items = items;
   const excluded = new Set(prev.excluded ?? []);
@@ -96,7 +96,7 @@ export const paths = defineStep({
     const known = new Set(cfg.known ?? []);
     const fresh = scan.items.filter((i) => !covered(i.path, known));
     if (fresh.length) {
-      const next = S().autoInclude && S().scan !== "off" ? ` – ${t("steps.paths.nextScanAdds")}` : "";
+      const next = S().autoInclude && S().scan !== "off" ? ` · ${t("steps.paths.nextScanAdds")}` : "";
       return { state: "warn", note: t("steps.paths.newFound", { n: fresh.length }) + next };
     }
     return { state: "done", note: t("steps.paths.selected", { n: countSelected(cfg), total: Math.max(scan.items.length, cfg.known?.length ?? 0) }) };

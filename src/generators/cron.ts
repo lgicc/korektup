@@ -19,7 +19,7 @@ export function cronContent(): string {
   const s = S();
   const [bh, bm] = s.backupTime.split(":").map(Number);
   const L = [
-    `# korektup (restic → Hetzner Storage Box) – ${MARKER}`,
+    `# korektup (restic → Hetzner Storage Box): ${MARKER}`,
     `# ${t("cron.changeVia")}`,
     "SHELL=/bin/bash",
     "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",

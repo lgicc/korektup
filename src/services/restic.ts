@@ -72,29 +72,22 @@ export function gpgValid(status: string, fpr: string): boolean {
   });
 }
 
-/**
- * restic signs the SHA256SUMS of every release with its GPG key (SHA256SUMS.asc). The key is built
- * into korektup, so the check needs no keyserver – only gpgv (part of every Debian/Ubuntu,
- * since apt uses it) or gpg.
- */
+/** restic signs the SHA256SUMS of every release (SHA256SUMS.asc); the key is built in, gpgv comes with apt. */
 export const verifyResticSignature: SumsVerifier = async (sums, base) => {
   if (DEV) return;
   const r = await fetch(`${base}/SHA256SUMS.asc`, { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new DownloadError(t("services.restic.noSig", { status: r.status }));
   const asc = Buffer.from(await r.arrayBuffer());
   const gpgv = which("gpgv");
-  const gpg = which("gpg");
-  if (!gpgv && !gpg) throw new DownloadError(t("services.restic.noGpg"));
+  if (!gpgv) throw new DownloadError(t("services.restic.noGpg"));
   const dir = await makeTmpDir();
   try {
     const keyring = `${dir}/restic.gpg`;
     writeFileSync(keyring, Buffer.from(RESTIC_GPG_KEY, "base64"), { mode: 0o600, flag: "wx" });
     writeFileSync(`${dir}/SHA256SUMS`, sums, { mode: 0o600, flag: "wx" });
     writeFileSync(`${dir}/SHA256SUMS.asc`, asc, { mode: 0o600, flag: "wx" });
-    const args = gpgv
-      ? ["--status-fd", "1", "--keyring", keyring, `${dir}/SHA256SUMS.asc`, `${dir}/SHA256SUMS`]
-      : ["--homedir", dir, "--batch", "--no-default-keyring", "--keyring", keyring, "--status-fd", "1", "--verify", `${dir}/SHA256SUMS.asc`, `${dir}/SHA256SUMS`];
-    const res = await run((gpgv ?? gpg)!, args, { timeout: 30000, env: { GNUPGHOME: dir } });
+    const args = ["--status-fd", "1", "--keyring", keyring, `${dir}/SHA256SUMS.asc`, `${dir}/SHA256SUMS`];
+    const res = await run(gpgv, args, { timeout: 30000, env: { GNUPGHOME: dir } });
     if (res.code !== 0 || !gpgValid(res.out, RESTIC_GPG_FPR)) throw new DownloadError(t("services.restic.badSig"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -113,7 +106,7 @@ export async function installRestic(version: string, say: (m: string) => void = 
   const base = `https://github.com/restic/restic/releases/download/v${version}`;
   say(t("steps.restic.downloading", { file }));
   if (DEV) { log.dev(`GET ${base}/SHA256SUMS + SHA256SUMS.asc → ${t("steps.restic.devCompare")}`); log.dev(`GET ${base}/${file}`); await sleep(600); return; }
-  // Temp dir inside the root-owned install dir – in /tmp another user could swap the file
+  // Temp dir inside the root-owned install dir: in /tmp another user could swap the file
   // between verification and installation.
   const dir = await makeTmpDir();
   const bz = `${dir}/${file}`;
@@ -140,5 +133,5 @@ export async function updateRestic(say: (m: string) => void = () => {}): Promise
   const cur = bin ? await resticVersion(bin) : null;
   if (cur && cmpVer(cur, latest) >= 0) return null;
   await installRestic(latest, say);
-  return { from: cur ?? "–", to: latest };
+  return { from: cur ?? "-", to: latest };
 }

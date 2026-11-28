@@ -14,7 +14,7 @@ import { clean } from "./lib/text.ts";
 import { uiReset } from "./ui/screen.ts";
 
 function usage() {
-  console.log(`korektup v${VERSION} – restic → Hetzner Storage Box
+  console.log(`korektup v${VERSION} · restic → Hetzner Storage Box
 
   korektup               ${t("cli.usage.menu")}
   korektup setup         ${t("cli.usage.setup")}

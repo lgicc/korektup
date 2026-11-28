@@ -10,7 +10,7 @@ export function autoUpdateAllowed(mode: "off" | "minor" | "all", current: string
   return mode === "all" || latest.split(".")[0] === current.split(".")[0];
 }
 
-/** Strict x.y.z check – versions end up in URLs and file names. */
+/** Strict x.y.z check, versions end up in URLs and file names. */
 export const isPlainVersion = (v: string) => /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
 
 export function sumFor(sums: string, file: string): string | null {

@@ -29,7 +29,7 @@ die()  { printf '  \033[31m✘\033[0m %s\n' "$*" >&2; exit 1; }
 command -v curl >/dev/null || die "curl is missing (apt install curl)."
 command -v sha256sum >/dev/null || die "sha256sum is missing (package coreutils)."
 command -v base64 >/dev/null || die "base64 is missing (package coreutils)."
-command -v openssl >/dev/null || die "openssl is missing – it checks the release signature (apt install openssl)."
+command -v openssl >/dev/null || die "openssl is missing, it checks the release signature (apt install openssl)."
 
 case "$(uname -m)" in
   x86_64|amd64)  ASSET="korektup-linux-x64" ;;
@@ -45,7 +45,7 @@ else
 fi
 
 if [ -x "$INSTALLED" ] && [ -z "${KOREKTUP_VERSION:-}" ] && "$INSTALLED" --help 2>/dev/null | grep -q upgrade; then
-  say "korektup is already installed – running upgrade."
+  say "korektup is already installed, running upgrade."
   write_launcher
   "$INSTALLED" upgrade
   [ -n "${KOREKTUP_NO_START:-}" ] && exit 0
@@ -60,20 +60,20 @@ say "Downloading $ASSET …"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/$ASSET" "$BASE/$ASSET"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" \
-  || die "The release has no signature (SHA256SUMS.sig) – aborted, nothing was installed."
+  || die "The release has no signature (SHA256SUMS.sig), aborted, nothing was installed."
 
 printf '%s\n' "$RELEASE_PUBKEY" >"$TMP/release.pem"
-base64 -d "$TMP/SHA256SUMS.sig" >"$TMP/sig.bin" 2>/dev/null || die "The release signature is unreadable – aborted, nothing was installed."
+base64 -d "$TMP/SHA256SUMS.sig" >"$TMP/sig.bin" 2>/dev/null || die "The release signature is unreadable, aborted, nothing was installed."
 if ! openssl pkeyutl -verify -pubin -inkey "$TMP/release.pem" -rawin -in "$TMP/SHA256SUMS" -sigfile "$TMP/sig.bin" >/dev/null 2>&1; then
   if ! openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
-    die "openssl $(openssl version 2>/dev/null | cut -d' ' -f2) is too old to check the signature (needs OpenSSL 3) – aborted, nothing was installed."
+    die "openssl $(openssl version 2>/dev/null | cut -d' ' -f2) is too old to check the signature (needs OpenSSL 3), aborted, nothing was installed."
   fi
-  die "The release signature is NOT valid – aborted, nothing was installed. Please report this: https://github.com/$REPO/security"
+  die "The release signature is NOT valid, aborted, nothing was installed. Please report this: https://github.com/$REPO/security"
 fi
 say "✔ Signature ok"
 
 ( cd "$TMP" && grep -E "^[0-9a-f]{64}  \*?$ASSET\$" SHA256SUMS | sha256sum -c --status - ) \
-  || die "SHA256 checksum does not match – aborted, nothing was installed."
+  || die "SHA256 checksum does not match, aborted, nothing was installed."
 say "✔ SHA256 ok"
 chmod 700 "$TMP/$ASSET"
 
@@ -81,8 +81,9 @@ chmod 700 "$TMP/$ASSET"
 # quit early. An existing copy is left to the setup, which asks before replacing it.
 START="$TMP/$ASSET"
 if [ -n "${KOREKTUP_NO_START:-}" ] || [ ! -e "$INSTALLED" ]; then
-  if [ -L /opt/korektup ]; then die "/opt/korektup is a symlink, aborted, nothing was installed."; fi
   mkdir -p -m 700 /opt/korektup
+  if [ -L /opt/korektup ] || [ ! -d /opt/korektup ] || [ ! -O /opt/korektup ]; then die "/opt/korektup is not a folder owned by root, aborted, nothing was installed."; fi
+  chmod 700 /opt/korektup
   install -o root -g root -m 0700 "$TMP/$ASSET" "$INSTALLED"
   write_launcher
   START="$INSTALLED"

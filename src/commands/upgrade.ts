@@ -27,7 +27,9 @@ import { fail } from "./util.ts";
 const say = (m: string) => console.log(`  ${m}`);
 const ok = (m: string) => say(`${c.green("✔")} ${m}`);
 
-class UpgradeError extends Error {
+const PREV = `${P.installExe}.prev`;
+
+export class UpgradeError extends Error {
   constructor(message: string, readonly hint?: string) { super(message); }
 }
 
@@ -67,7 +69,7 @@ async function install(latest: string, asset: string, out: Out, how: string): Pr
   audit(`${how}: v${VERSION} → v${latest}`);
   out.ok(t("upgrade.replaced", { file: P.installExe }));
 
-  // The new version may generate backup.sh/cron differently – let it update them itself.
+  // The new version may generate backup.sh/cron differently, let it update them itself.
   const post = await run(P.installExe, ["--post-upgrade"], { timeout: 120000 });
   lines(post.out);
   if (post.code !== 0) {
@@ -75,7 +77,7 @@ async function install(latest: string, asset: string, out: Out, how: string): Pr
     // Roll back: the previous version comes back and regenerates its own backup.sh/cron.
     await copyAct(PREV, P.installExe, 0o700);
     const back = await run(P.installExe, ["--post-upgrade"], { timeout: 120000 });
-    audit(`${how}: v${latest} failed after install – rolled back to v${VERSION}`);
+    audit(`${how}: v${latest} failed after install, rolled back to v${VERSION}`);
     throw new UpgradeError(
       t("upgrade.postFailed", { code: post.code }) + detail,
       back.code === 0 ? t("upgrade.rolledBack", { current: VERSION }) : t("upgrade.postFailedHint"),
@@ -90,10 +92,6 @@ export async function installVersion(version: string, out: Out & { wait: () => v
   try { await install(version, asset, out, cmpVer(version, VERSION) < 0 ? "downgrade" : "upgrade"); }
   finally { releaseUpdateLock(); }
 }
-
-export { UpgradeError };
-
-const PREV = `${P.installExe}.prev`;
 
 async function resticPart(info: (m: string) => void, done: (m: string) => void, onFail: (msg: string) => void): Promise<boolean> {
   try {
@@ -140,7 +138,7 @@ export async function upgradeCommand(): Promise<number> {
       }
       if (!DEV) ok(t("upgrade.done", { latest }));
     }
-    // restic too – unless it comes from the package manager (then that one keeps it up to date).
+    // restic too, unless it comes from the package manager (then that one keeps it up to date).
     if (!(await resticPart(say, ok, (m) => fail(t("upgrade.restic.failed", { error: m }))))) return 1;
     return 0;
   } finally {

@@ -33,7 +33,7 @@ describe("Coolify's database backups", () => {
     expect(strip(korektupState(b, true, 100))).toBe("backed up");
     expect(strip(korektupState(b, true, 99))).toContain("next check");
     expect(strip(korektupState(b, false, 100))).toContain("not in the backup");
-    expect(strip(korektupState({ ...b, last: undefined }, true, 100))).toBe("–");
+    expect(strip(korektupState({ ...b, last: undefined }, true, 100))).toBe("-");
   });
 
   test("dumps follow their instance, never chosen by hand", () => {

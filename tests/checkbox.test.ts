@@ -30,7 +30,7 @@ describe("checkboxWidget tree", () => {
     expect(rows.some((r) => /◉ ▾ production/.test(r))).toBe(true);
   });
 
-  test("space on a group toggles everything in it – the project, then a single environment", () => {
+  test("space on a group toggles everything in it, the project, then a single environment", () => {
     // rows: Coolify, source, shop, production, api, Configuration, Volume, staging, api, Configuration, blog …
     const off = drive(tree(), ["down", "down", "space", "enter"]);
     expect(off.result).toEqual(["/data/coolify/source", "/apps/c"]);

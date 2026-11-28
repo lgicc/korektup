@@ -1,8 +1,9 @@
 import { P } from "../constants.ts";
 import { t } from "../i18n/index.ts";
+import { overlaps, within } from "../lib/paths.ts";
 import { clean } from "../lib/text.ts";
 import { pinTarget } from "./coolify-dropin.ts";
-import { tarOf, type ImageRecord } from "./images.ts";
+import type { ImageRecord } from "./images.ts";
 import { classify, mockInput, PER_RESOURCE, resourceOf, resourceTree, type ScanItem } from "./scan.ts";
 
 export interface RestoreItem extends ScanItem { image?: ImageRecord }
@@ -12,15 +13,13 @@ export const LISTED_DIRS = [P.coolify, ...Object.keys(PER_RESOURCE).map((d) => `
 export const teamDirs = (dirs: Map<string, string[]>) => (dirs.get(`${P.coolify}/backups/databases`) ?? []).map((team) => `${P.coolify}/backups/databases/${team}`);
 
 const VOLUME = /^\/var\/lib\/docker\/volumes\/([A-Za-z0-9][A-Za-z0-9_.-]*)\/_data$/;
-const within = (p: string, roots: string[]) => roots.some((r) => r === "/" || p === r || p.startsWith(r + "/"));
-const overlaps = (a: string, b: string) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
 
 /**
  * What a snapshot holds, grouped like the backup selection: the containers recorded in it
  * (images.tsv) place volumes, binds and Coolify folders under project › environment › resource,
  * also for resources deleted since. Saved images become items of their resource.
  */
-export function restoreItems(o: { paths: string[]; records: ImageRecord[]; dirs: Map<string, string[]>; tars: Set<string>; own: string[] }): RestoreItem[] {
+export function restoreItems(o: { paths: string[]; records: ImageRecord[]; dirs: Map<string, string[]>; saved: Set<string>; own: string[] }): RestoreItem[] {
   const sub = (d: string) => o.dirs.get(d) ?? [];
   const items: RestoreItem[] = classify({
     coolifyDirs: sub(P.coolify).map((name) => ({ name, subdirs: name in PER_RESOURCE ? sub(`${P.coolify}/${name}`) : [] })),
@@ -39,11 +38,12 @@ export function restoreItems(o: { paths: string[]; records: ImageRecord[]; dirs:
 
   const seen = new Set<string>();
   for (const r of o.records) {
-    const tar = tarOf(r);
-    if (!r.local || !o.tars.has(tar) || seen.has(tar)) continue;
-    seen.add(tar);
+    const hex = r.id.slice(7);
+    const key = `image:${hex}`;
+    if (!r.local || !o.saved.has(hex) || seen.has(key)) continue;
+    seen.add(key);
     const res = resourceOf(r.labels, r.container);
-    items.push({ path: tar, label: t("restore.tree.image"), hint: r.ref, badge: "IMG", image: r, tree: res ? resourceTree(res) : [t("restore.tree.other")] });
+    items.push({ path: key, label: t("restore.tree.image"), hint: r.ref, badge: "IMG", image: r, tree: res ? resourceTree(res) : [t("restore.tree.other")] });
   }
   for (const r of o.records) {
     const s = pinTarget(r);
@@ -85,5 +85,5 @@ export function mockRestoreItems(): RestoreItem[] {
     dirs.set(k, [...(dirs.get(k) ?? []), db!]);
   }
   dirs.set(`${P.coolify}/backups/coolify`, m.coolifyDumpDirs);
-  return restoreItems({ paths: MOCK_PATHS, records, dirs, tars: new Set([`${P.imagesDir}/${"a".repeat(64)}.tar`]), own: ["/home/notes"] });
+  return restoreItems({ paths: MOCK_PATHS, records, dirs, saved: new Set(["a".repeat(64)]), own: ["/home/notes"] });
 }

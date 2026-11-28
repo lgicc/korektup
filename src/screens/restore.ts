@@ -1,8 +1,6 @@
 /**
- * "overwrite" replaces the backed-up files, "exact" also deletes what is not in the backup
- * (restic ≥ 0.17 --delete), always limited to the chosen paths and the backup's excludes.
- * Affected containers are stopped meanwhile (tracked in /opt/korektup/stopped) and the backup
- * lock is held, so no backup reads half-restored data.
+ * "exact" also deletes what is not in the backup (restic ≥ 0.17 --delete), limited to the chosen
+ * paths. In place, containers are stopped and the backup lock held, so no backup reads half-restored data.
  */
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { DEV, HOST_SAFE, HOSTNAME, IMAGE_TAG, P } from "../constants.ts";
@@ -10,14 +8,15 @@ import { cfg, resticEnv, resticPath, S } from "../config/store.ts";
 import { excludePatterns } from "../generators/backup-script.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
-import { fmtBytes, nowStr, pad2, stamp } from "../lib/format.ts";
+import { fmtBytes, nowStr, pad2, sleep, stamp } from "../lib/format.ts";
 import { globEscape } from "../lib/shell.ts";
+import { within } from "../lib/paths.ts";
 import { clean, lastLines, vis } from "../lib/text.ts";
 import { cmpVer } from "../lib/version.ts";
 import { isSafePath } from "../config/schema.ts";
 import { sendMail } from "../services/mail.ts";
 import { resticVersion } from "../services/restic.ts";
-import { changedSince, parseImages, parseImageSnaps, pinRef, relevantImages, tarOf, type ImageRecord } from "../services/images.ts";
+import { changedSince, parseImages, parseImageSnaps, pinRef, relevantImages, type ImageRecord } from "../services/images.ts";
 import { appTarget, DropInError, localDropIn, PIN_STEP, pinInCoolify, pinTarget, queueRollback, reportFailure, waitDeployment, waitPinned, type PinTarget } from "../services/coolify-dropin.ts";
 import { LISTED_DIRS, MOCK_PATHS, mockRestoreItems, restoreItems, teamDirs, type RestoreItem } from "../services/restore-tree.ts";
 import { containersUsing, dedupeNested, dockerContainers } from "../services/scan.ts";
@@ -28,8 +27,8 @@ import { record } from "../system/session.ts";
 import { ask, CancelError, emit, log, StepError, task, withPage } from "../ui/page.ts";
 import { checkboxWidget, confirm, input, pressEnter, select, selectWidget, type Opt } from "../ui/widgets/index.ts";
 
-/** `images` / `savedImages`: the snapshot carries P.images / P.imagesDir, which are kept out of `paths` (never restored over the live ones). */
-export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number; images?: boolean; savedImages?: boolean; dumps?: boolean }
+/** `images`: the snapshot carries P.images, which is kept out of `paths` (never restored over the live one). */
+export interface Snapshot { id: string; short: string; time: number; host: string; paths: string[]; files?: number; bytes?: number; images?: boolean; dumps?: boolean }
 export interface Entry { name: string; path: string; type: "dir" | "file" | "other"; size?: number }
 type Mode = "folder" | "overwrite" | "exact";
 
@@ -48,9 +47,8 @@ export function parseSnapshots(json: string): Snapshot[] {
     res.push({
       id, short: typeof x.short_id === "string" ? x.short_id : id.slice(0, 8), time: Math.floor(time / 1000),
       host: clean(String(x.hostname ?? "")),
-      paths: paths.filter((p) => p !== P.images && p !== P.imagesDir),
+      paths: paths.filter((p) => p !== P.images),
       images: paths.includes(P.images) || undefined,
-      savedImages: paths.includes(P.imagesDir) || undefined,
       files: typeof summary.total_files_processed === "number" ? summary.total_files_processed : undefined,
       bytes: typeof summary.total_bytes_processed === "number" ? summary.total_bytes_processed : undefined,
       dumps: (Array.isArray(x.tags) && x.tags.includes("coolify-dumps")) || undefined,
@@ -73,28 +71,18 @@ export function parseLs(out: string, dir: string): Entry[] {
   return res.sort((a, b) => (a.type === "dir") === (b.type === "dir") ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1);
 }
 
-export function lsTotal(out: string, roots: string[]): number {
-  let sum = 0;
-  for (const line of out.split("\n")) {
-    if (!line.trim().startsWith("{")) continue;
-    try {
-      const n = JSON.parse(line) as Record<string, unknown>;
-      if (n.type === "file" && typeof n.size === "number" && typeof n.path === "string" && within(n.path, roots)) sum += n.size;
-    } catch { /* not a node */ }
-  }
-  return sum;
+/** Size of one `restic ls --json` line if it is a file below the roots, else 0. */
+export function lsFileSize(line: string, roots: string[]): number {
+  if (!line.trim().startsWith("{")) return 0;
+  try {
+    const n = JSON.parse(line) as Record<string, unknown>;
+    return n.type === "file" && typeof n.size === "number" && typeof n.path === "string" && within(n.path, roots) ? n.size : 0;
+  } catch { return 0; }
 }
 
-export const within = (p: string, roots: string[]) => roots.some((r) => r === "/" || p === r || p.startsWith(r + "/"));
-
-export function dryRunDeletions(out: string): string[] {
-  const res: string[] = [];
-  for (const line of out.split("\n")) {
-    const m = /^\s*deleted\s+(\/\S.*?)(?:\s+with size\s.*)?\s*$/.exec(line);
-    if (m) res.push(m[1]!);
-  }
-  return res;
-}
+/** The path a `restic restore --dry-run -vv` line would delete. */
+export const dryRunDeletion = (line: string): string | null =>
+  /^\s*deleted\s+(\/\S.*?)(?:\s+with size\s.*)?\s*$/.exec(line)?.[1] ?? null;
 
 /** The include arguments: every root as a literal path (restic patterns treat * ? [ \ specially). */
 export const includeArgs = (roots: string[]) => roots.flatMap((r) => ["--include", globEscape(r)]);
@@ -130,7 +118,7 @@ async function loadSnapshots(): Promise<{ snaps: Snapshot[]; imageSnaps: ImageSn
     const now = Math.floor(Date.now() / 1000);
     const paths = MOCK_PATHS;
     const snaps = [0, 1, 2, 9].map((d, i) => ({ id: `4f2a9c1e${i}`.padEnd(64, "0"), short: `4f2a9c1${i}`, time: now - d * 86400 - 3600, host: "dev-host", paths, files: 48211 - i * 40, bytes: 6.2e9 - i * 1e7 }));
-    return { snaps, imageSnaps: new Map() };
+    return { snaps, imageSnaps: new Map([["a".repeat(64), "e".repeat(64)]]) };
   }
   const r = await run(bin(), ["snapshots", "--json", "--no-lock"], { env: resticEnv(), timeout: 120000 });
   if (r.code !== 0) throw new StepError(t("restore.snapshotsFailed", { error: lastLines(r.err, 1) || String(r.code) }));
@@ -151,8 +139,11 @@ async function listDir(snap: Snapshot, dir: string): Promise<Entry[]> {
 
 async function restoreSize(snap: Snapshot, roots: string[]): Promise<number | null> {
   if (mock()) return snap.bytes ?? 1e9;
-  const r = await run(bin(), ["ls", "--json", "--no-lock", "--recursive", snap.id, ...roots], { env: resticEnv(), timeout: 600000 });
-  return r.code === 0 ? lsTotal(r.out, roots) : null;
+  let sum = 0;
+  const r = await run(bin(), ["ls", "--json", "--no-lock", "--recursive", snap.id, ...roots], {
+    env: resticEnv(), timeout: 600000, keepOut: false, onLine: (l) => { sum += lsFileSize(l, roots); },
+  });
+  return r.code === 0 ? sum : null;
 }
 
 /** A choice list that leaves no line in the history (browsing would flood it). */
@@ -203,10 +194,8 @@ async function snapshotTree(snap: Snapshot, records: ImageRecord[], imageSnaps: 
   };
   for (const { d, entries } of await ls(LISTED_DIRS)) dirs.set(d, entries.filter((e) => e.type === "dir").map((e) => e.name));
   for (const { d, entries } of await ls(teamDirs(dirs))) dirs.set(d, entries.filter((e) => e.type === "dir").map((e) => e.name));
-  const tars = new Set<string>();
-  if (snap.savedImages) for (const { entries } of await ls([P.imagesDir])) for (const e of entries) if (e.type === "file") tars.add(e.path);
-  for (const r of records) if (imageSnaps.has(r.id.slice(7))) tars.add(tarOf(r));
-  return restoreItems({ paths: snap.paths, records, dirs, tars, own: S().extraPaths });
+  const saved = new Set(records.map((r) => r.id.slice(7)).filter((hex) => imageSnaps.has(hex)));
+  return restoreItems({ paths: snap.paths, records, dirs, saved, own: S().extraPaths });
 }
 
 async function browse(snap: Snapshot): Promise<{ path: string; type: "dir" | "file" }> {
@@ -285,9 +274,10 @@ async function checkSpace(snap: Snapshot, roots: string[], target: string, mode:
 
 async function previewDeletions(args: string[], roots: string[]) {
   if (mock()) { log.dev(`$ restic ${[...args, "--dry-run", "-vv"].join(" ")}`); return; }
-  const r = await task(t("restore.exactDryRun"), () => run(bin(), [...args, "--dry-run", "-vv"], { env: resticEnv(), timeout: 3600000 }), { transient: true });
+  const del: string[] = [];
+  const onLine = (l: string) => { const p = dryRunDeletion(l); if (p) del.push(p); };
+  const r = await task(t("restore.exactDryRun"), () => run(bin(), [...args, "--dry-run", "-vv"], { env: resticEnv(), timeout: 3600000, keepOut: false, onLine }), { transient: true });
   if (r.code !== 0) throw new StepError(t("restore.failed", { code: r.code }), r.err.trim() ? [lastLines(r.err, 3)] : []);
-  const del = dryRunDeletions(r.out);
   const outside = del.filter((p) => !within(p, roots));
   if (outside.length) throw new StepError(t("restore.exactOutside", { n: outside.length }), outside.slice(0, 5));
   if (!del.length) { log.ok(t("restore.exactNothing")); return; }
@@ -297,14 +287,12 @@ async function previewDeletions(args: string[], roots: string[]) {
   if (!(await confirm(t("restore.exactConfirm", { n: del.length }), false))) throw new CancelError();
 }
 
-/** The containers recorded in the snapshot; none for snapshots made before images.tsv existed. */
 async function loadRecords(snap: Snapshot): Promise<ImageRecord[]> {
   if (!snap.images || mock()) return [];
   const r = await run(bin(), ["dump", "--no-lock", snap.id, P.images], { env: resticEnv(), timeout: 120000 });
   return r.code === 0 ? parseImages(r.out) : [];
 }
 
-/** Which image the restored data was used with, and how to get exactly that version again. */
 async function showImageInfo(records: ImageRecord[], roots: string[], loading: ImageRecord[]) {
   const list = relevantImages(records, roots);
   if (!list.length) return;
@@ -322,11 +310,8 @@ async function showImageInfo(records: ImageRecord[], roots: string[], loading: I
   }
 }
 
-/**
- * Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. From the
- * image's own snapshot, or for older backups from the tar inside the main snapshot. Returns the images now in Docker.
- */
-async function loadImages(snap: Snapshot, list: ImageRecord[], imageSnaps: ImageSnaps): Promise<ImageRecord[]> {
+/** Restored into P.tmp first (restic dump into a pipe would need a shell), loaded, then deleted. */
+async function loadImages(list: ImageRecord[], imageSnaps: ImageSnaps): Promise<ImageRecord[]> {
   const dir = `${P.tmp}/images-${stamp()}`;
   const done: ImageRecord[] = [];
   try {
@@ -337,12 +322,11 @@ async function loadImages(snap: Snapshot, list: ImageRecord[], imageSnaps: Image
         done.push(x);
         continue;
       }
-      const ok = await task(t("restore.images.loading", { name: label }), async () => {
-        const own = imageSnaps.get(x.id.slice(7));
-        const args = own ? ["restore", own, "--target", dir] : ["restore", snap.id, "--target", dir, "--include", globEscape(tarOf(x))];
-        const r = await act(mock() ? "restic" : bin(), args, { env: resticEnv(), timeout: 3600000 });
+      const own = imageSnaps.get(x.id.slice(7));
+      const ok = !!own && await task(t("restore.images.loading", { name: label }), async () => {
+        const r = await act(mock() ? "restic" : bin(), ["restore", own, "--target", dir], { env: resticEnv(), timeout: 3600000 });
         if (r.code !== 0) return false;
-        return (await act("docker", ["load", "-i", own ? `${dir}/${x.id.slice(7)}.tar` : `${dir}${tarOf(x)}`], { timeout: 3600000 })).code === 0;
+        return (await act("docker", ["load", "-i", `${dir}/${x.id.slice(7)}.tar`], { timeout: 3600000 })).code === 0;
       });
       if (ok) { log.ok(t("restore.images.loaded", { name: label })); done.push(x); }
       else log.err(t("restore.images.loadFailed", { name: label }));
@@ -353,7 +337,6 @@ async function loadImages(snap: Snapshot, list: ImageRecord[], imageSnaps: Image
   return done;
 }
 
-/** One entry per resource for the report mail, with its Coolify page or the issue link. */
 export interface Outcome { ok: boolean; text: string; hint?: string; url?: string; issue?: string }
 
 /** The report follows the mail setting: "problems" only gets it when a drop-in failed. */
@@ -394,9 +377,9 @@ async function sendReport(head: string[], out: Outcome[]) {
   if (r.code !== 0) log.warn(t("restore.mail.failed"));
 }
 
-/** Loads the chosen images and lets Coolify run them again: a rollback for built apps, a pinned digest for registry images. */
-async function putBack(snap: Snapshot, list: ImageRecord[], imageSnaps: ImageSnaps, out: Outcome[]) {
-  const loaded = await loadImages(snap, list, imageSnaps);
+/** A rollback for built apps, a pinned digest for registry images. */
+async function putBack(list: ImageRecord[], imageSnaps: ImageSnaps, out: Outcome[]) {
+  const loaded = await loadImages(list, imageSnaps);
   const apps = loaded.flatMap((r) => { const a = appTarget(r); return a ? [{ r, a }] : []; });
   const pinned = new Map<string, { name: string; kind: PinTarget["kind"]; uuid: string; pins: PinTarget[] }>();
   for (const r of list) {
@@ -474,7 +457,6 @@ export async function restoreScreen() {
     let stopped: string[] = [];
     let locked = false;
     let images: ImageRecord[] = [];
-    let snapshot: Snapshot | null = null;
     let imageSnaps: ImageSnaps = new Map();
     let head: string[] | null = null; // set once something was restored: then the report mail goes out
     try {
@@ -483,7 +465,6 @@ export async function restoreScreen() {
       imageSnaps = loaded.imageSnaps;
       if (!snaps.length) { log.warn(t("restore.none")); await pressEnter(t("common.backToMenu")); return; }
       const snap = await chooseSnapshot(snaps);
-      snapshot = snap;
       const records = await task(t("restore.images.reading"), () => loadRecords(snap).catch(() => []), { transient: true });
       const sel = await chooseWhat(snap, records, imageSnaps);
       const roots = sel.roots;
@@ -519,8 +500,6 @@ export async function restoreScreen() {
         await checkSpace(snap, roots, target, mode);
         await showImageInfo(records, roots, sel.images);
 
-        // Always limited to the chosen paths – nothing else of the snapshot, and with --delete
-        // nothing outside of them is ever touched.
         const args = ["restore", snap.id, "--target", target, ...includeArgs(roots)];
         if (mode === "exact") {
           // what the backup left out on purpose (caches, logs, deselected folders) is not deleted either
@@ -543,7 +522,7 @@ export async function restoreScreen() {
 
         args.push("--verify");
         const r = await task(t("restore.running"), (tc) => (mock()
-          ? (log.dev(`$ restic ${args.join(" ")}`), new Promise<{ code: number; out: string; err: string }>((res) => setTimeout(() => res({ code: 0, out: "", err: "" }), 900)))
+          ? (log.dev(`$ restic ${args.join(" ")}`), sleep(900).then(() => ({ code: 0, out: "", err: "" })))
           : run(bin(), args, { env: { ...resticEnv(), RESTIC_PROGRESS_FPS: "1" }, onLine: (l) => tc.detail(l) })));
         if (r.code !== 0) throw new StepError(t("restore.failed", { code: r.code }), r.err.trim() ? [lastLines(r.err, 3)] : []);
         const summary = lastLines(r.out, 2);
@@ -568,8 +547,8 @@ export async function restoreScreen() {
     }
     // after the stopped containers are back: a rollback replaces them
     const out: Outcome[] = [];
-    if (images.length && snapshot) {
-      await putBack(snapshot, images, imageSnaps, out).catch((e) => (e instanceof CancelError ? log.info(`↩ ${t("restore.dropin.cancelled")}`) : log.err(clean(String((e as Error).message ?? e)))));
+    if (images.length) {
+      await putBack(images, imageSnaps, out).catch((e) => (e instanceof CancelError ? log.info(`↩ ${t("restore.dropin.cancelled")}`) : log.err(clean(String((e as Error).message ?? e)))));
     }
     if (head) await sendReport(head, out);
     emit("");

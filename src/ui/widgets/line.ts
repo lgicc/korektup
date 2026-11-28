@@ -40,7 +40,7 @@ export class LineEditor {
       case "backspace": if (this.pos > 0) { ch.splice(this.pos - 1, 1); this.pos--; } return true;
       case "delete": if (this.pos < ch.length) ch.splice(this.pos, 1); return true;
       case "word-delete": { const p = this.wordLeft(); ch.splice(p, this.pos - p); this.pos = p; return true; }
-      // A pasted password often ends with the newline copied along with it – only that is removed.
+      // A pasted password often ends with the newline copied along with it, only that is removed.
       case "paste": this.insert(this.mask ? (k.ch ?? "").replace(/[\r\n]+$/, "") : (k.ch ?? "")); return true;
     }
     if (k.ctrl) {

@@ -20,7 +20,7 @@ export async function statusCommand(): Promise<number> {
   await refresh({ invalidate: "all", scan: full, offline: !full });
   const titleW = Math.max(...STEPS.map((s) => s.title.length)) + 2;
   const labelW = Math.max(t("status.notCheckedLabel").length, ...(["done", "ready", "warn", "error", "locked"] as const).map((s) => stateLabel(s).length)) + 3;
-  console.log(`korektup v${VERSION} – ${HOSTNAME}${DEV ? " (DEV)" : ""}\n`);
+  console.log(`korektup v${VERSION} · ${HOSTNAME}${DEV ? " (DEV)" : ""}\n`);
   for (const s of STEPS) {
     const st = status.get(s.id)!;
     const label = notChecked.has(s.id) ? t("status.notCheckedLabel") : stateLabel(st.state);

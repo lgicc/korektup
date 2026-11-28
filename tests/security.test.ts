@@ -1,11 +1,14 @@
 /** Release signatures, restic's GPG check, the restore parsers and new config values. */
 import { describe, expect, test } from "bun:test";
 import { createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { foreignActivity, GUARD_WINDOW } from "../src/commands/guard.ts";
 import { sanitizeConfig } from "../src/config/schema.ts";
 import { RELEASE_PUBKEY, RESTIC_GPG_FPR } from "../src/keys.ts";
 import { parseLs, parseSnapshots } from "../src/screens/restore.ts";
 import { gpgValid, snapshotHosts } from "../src/services/restic.ts";
 import { withoutSshBlock } from "../src/services/ssh.ts";
+import { currentKeyId } from "../src/steps/password.ts";
 import { validSignature } from "../src/system/net.ts";
 
 describe("release signature (SHA256SUMS.sig)", () => {
@@ -104,4 +107,42 @@ describe("config and ssh", () => {
     expect(withoutSshBlock(cfg)).toBe("Host github.com\n    User git\n\nHost other\n    Port 2222\n");
     expect(withoutSshBlock("Host storagebox\n    Port 23\n")).toBe("");
   });
+});
+
+describe("restic key rotation", () => {
+  test("currentKeyId finds the key in use", () => {
+    const json = JSON.stringify([{ current: false, id: "aaaa1111" }, { current: true, id: "bbbb2222cccc" }]);
+    expect(currentKeyId(json)).toBe("bbbb2222cccc");
+  });
+  test("odd or missing ids are refused", () => {
+    expect(currentKeyId(JSON.stringify([{ current: true, id: "--all" }]))).toBeNull();
+    expect(currentKeyId("not json")).toBeNull();
+    expect(currentKeyId("[]")).toBeNull();
+  });
+});
+
+describe("retention guard", () => {
+  const now = 1_800_000_000;
+  const iso = (s: number) => new Date(s * 1000).toISOString();
+  const snaps = (...xs: [string[], number][]) => JSON.stringify(xs.map(([tags, time]) => ({ tags, time: iso(time) })));
+  test("another machine backing up under the same name right now blocks retention", () => {
+    const hit = foreignActivity(snaps([["coolify", "m-aaaaaaaaaaaa"], now - 3600], [["coolify", "m-bbbbbbbbbbbb"], now - 7200]), "m-aaaaaaaaaaaa", now - 86400, now);
+    expect(hit?.tag).toBe("m-bbbbbbbbbbbb");
+  });
+  test("snapshots of the old server from before the takeover do not count", () => {
+    expect(foreignActivity(snaps([["coolify", "m-bbbbbbbbbbbb"], now - 90000]), "m-aaaaaaaaaaaa", now - 86400, now)).toBeNull();
+  });
+  test("activity older than the window, without a machine tag or of other snapshot kinds does not count", () => {
+    expect(foreignActivity(snaps([["coolify", "m-bbbbbbbbbbbb"], now - GUARD_WINDOW - 10]), "m-aaaaaaaaaaaa", 0, now)).toBeNull();
+    expect(foreignActivity(snaps([["coolify"], now - 60]), "m-aaaaaaaaaaaa", 0, now)).toBeNull();
+    expect(foreignActivity(snaps([["korektup-image", "m-bbbbbbbbbbbb"], now - 60]), "m-aaaaaaaaaaaa", 0, now)).toBeNull();
+    expect(foreignActivity("oops", "m-a", 0, now)).toBeNull();
+  });
+});
+
+test("install.sh verifies with the same release key as the binary", () => {
+  const sh = readFileSync(new URL("../install.sh", import.meta.url), "utf8");
+  const m = /RELEASE_PUBKEY='([^']*)'/.exec(sh);
+  expect(m?.[1]?.trim()).toBe(RELEASE_PUBKEY.trim());
+  expect(sh).toContain("openssl pkeyutl -verify -pubin");
 });

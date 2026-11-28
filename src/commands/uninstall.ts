@@ -10,7 +10,7 @@ import { cfg } from "../config/store.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { readSafe, which } from "../lib/fsutil.ts";
-import { removeRemoteKey, sshWorks, withoutSshBlock } from "../services/ssh.ts";
+import { knownHostTarget, removeRemoteKey, sshWorks, withoutSshBlock } from "../services/ssh.ts";
 import { revealPassword, storedPassword } from "../steps/password.ts";
 import { audit } from "../system/audit.ts";
 import { removeAct, writeFileAct } from "../system/fs.ts";
@@ -20,15 +20,10 @@ import { record } from "../system/session.ts";
 import { CancelError, emit, log, task, withPage } from "../ui/page.ts";
 import { confirm, input, pressEnter } from "../ui/widgets/index.ts";
 
-function backupCopies(file: string): string[] {
+/** Files next to `file` whose name continues it, like "storagebox.pass.bak-…" or "korektup.log.1". */
+function siblings(file: string, suffix: string): string[] {
   const dir = path.posix.dirname(file);
-  const base = path.posix.basename(file) + ".bak-";
-  try { return readdirSync(dir).filter((f) => f.startsWith(base)).map((f) => `${dir}/${f}`); } catch { return []; }
-}
-
-function rotatedLogs(): string[] {
-  const dir = path.posix.dirname(P.log);
-  const base = path.posix.basename(P.log) + ".";
+  const base = path.posix.basename(file) + suffix;
   try { return readdirSync(dir).filter((f) => f.startsWith(base)).map((f) => `${dir}/${f}`); } catch { return []; }
 }
 
@@ -38,10 +33,10 @@ export function uninstallTargets(o: { restic: boolean }): string[] {
   const list = [
     P.cron, P.logrotate, P.launcher,
     P.sshKey, `${P.sshKey}.pub`,
-    P.passFile, ...backupCopies(P.passFile),
+    P.passFile, ...siblings(P.passFile, ".bak-"),
     RESTIC_CACHE,
     P.backupLock, P.progress,
-    P.log, ...rotatedLogs(),
+    P.log, ...siblings(P.log, "."),
     ...(o.restic ? [P.resticBin] : []),
     P.installDir, // last: the running binary lives here
   ];
@@ -60,8 +55,7 @@ async function cleanSshConfig() {
 
 async function cleanKnownHosts() {
   if (!cfg.host || !existsSync(P.knownHosts) || !which("ssh-keygen")) return;
-  const target = cfg.port === 22 ? cfg.host : `[${cfg.host}]:${cfg.port}`;
-  const r = await act("ssh-keygen", ["-R", target, "-f", P.knownHosts], { timeout: 10000 });
+  const r = await act("ssh-keygen", ["-R", knownHostTarget(cfg.host, cfg.port), "-f", P.knownHosts], { timeout: 10000 });
   if (r.code === 0) {
     await removeAct(`${P.knownHosts}.old`); // ssh-keygen's copy from just now
     log.ok(t("uninstall.knownHosts", { host: cfg.host }));

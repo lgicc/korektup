@@ -59,7 +59,7 @@ export function selectWidget<T>(message: string, opts: Opt<T>[], initial = 0): W
 export function pauseWidget(message: string): Widget<void> {
   return {
     hints: t("ui.pause.hints"),
-    render: () => [`${c.accent("❯")} ${c.bold(message)} ${c.gray("– enter")}`],
+    render: () => [`${c.accent("❯")} ${c.bold(message)} ${c.gray("(enter)")}`],
     key(k, done) { if (["enter", "escape", "space", "q"].includes(k.name)) done(); },
   };
 }

@@ -1,5 +1,5 @@
 /**
- * Drives the real setup wizard without a terminal – run as its own process with DEV=1 (so
+ * Drives the real setup wizard without a terminal, run as its own process with DEV=1 (so
  * nothing is written), see tests/wizard.test.ts:
  *
  *   DEV=1 KOREKTUP_LANG=en bun tests/helpers/wizard-driver.ts <scenario>
@@ -36,7 +36,7 @@ async function widgetText(match: RegExp, timeout = 30000): Promise<string> {
     const w = activePage()?.widget;
     const text = w ? strip(w.w.render(120, 40).join("\n")) : "";
     if (w && match.test(text)) return text;
-    if (Date.now() > end) throw new Error(`timeout waiting for ${match} – last widget: ${text.slice(0, 300) || "(none)"}`);
+    if (Date.now() > end) throw new Error(`timeout waiting for ${match}, last widget: ${text.slice(0, 300) || "(none)"}`);
     await new Promise((r) => setTimeout(r, 10));
   }
 }

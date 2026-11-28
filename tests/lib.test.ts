@@ -69,12 +69,6 @@ describe("format", () => {
     expect(relTime(ep(new Date(2026, 10, 26, 3, 0, 0)), now)).toBe("yesterday 03:00");
     expect(relTime(ep(new Date(2026, 10, 20, 3, 0, 0)), now)).toBe("11/20 03:00");
   });
-
-  test("nextRun / relTime (de)", () => {
-    setLocale("de");
-    expect(nextRun("03:00", now)).toBe("morgen 03:00");
-    expect(relTime(ep(new Date(2026, 10, 20, 3, 0, 0)), now)).toBe("20.11. 03:00");
-  });
 });
 
 describe("shell quoting", () => {

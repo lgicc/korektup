@@ -68,7 +68,7 @@ function detailLines(e: Entry, w: number): string[] {
     para(s.desc);
     L.push("");
     const paint = st.state === "error" ? c.red : st.state === "warn" ? c.yellow : plain;
-    row(t("dashboard.detail.status"), stateLabel(st.state) + (st.note ? ` – ${st.note}` : ""), paint);
+    row(t("dashboard.detail.status"), stateLabel(st.state) + (st.note ? ` · ${st.note}` : ""), paint);
     s.touches().forEach((x, i) => row(i ? "" : t("dashboard.detail.changes"), x, c.gray));
     L.push("", st.state === "locked" ? c.gray(t("dashboard.detail.locked")) : `${c.accent("enter")}  ${t("dashboard.detail.fix")}`);
     return L;
@@ -103,7 +103,7 @@ function detailLines(e: Entry, w: number): string[] {
     const s = S();
     row(t("dashboard.settings.backup"), t("dashboard.settings.daily", { time: clock(s.backupTime), tz: timeZone() }));
     row(t("dashboard.settings.keep"), t("dashboard.settings.keepValue", { d: s.keepDaily, w: s.keepWeekly, m: s.keepMonthly, y: s.keepYearly }));
-    row(t("dashboard.settings.scan"), `${scanLabel(s)} – ${s.autoInclude ? t("settings.newFolders.auto") : t("settings.newFolders.report")}`);
+    row(t("dashboard.settings.scan"), `${scanLabel(s)} · ${s.autoInclude ? t("settings.newFolders.auto") : t("settings.newFolders.report")}`);
     row(t("dashboard.settings.exclude"), s.excludes.join(", ") || t("common.none"));
     row(t("dashboard.settings.check"), s.checkPercent ? t("settings.check.on", { percent: s.checkPercent }) : t("common.off"));
     row(t("dashboard.settings.mail"), mailSummary());

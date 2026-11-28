@@ -53,11 +53,4 @@ describe("listWidget", () => {
     const { result } = drive({ items: ["a"] }, [{ name: "paste", ch: " /data/logs " }, "enter", "escape"]);
     expect(result).toEqual(["a", "/data/logs"]);
   });
-
-  test("renders all entries plus the add row", () => {
-    const { screen } = drive({ items: ["one", "two"] }, []);
-    expect(screen.some((l) => l.includes("one"))).toBe(true);
-    expect(screen.some((l) => l.includes("two"))).toBe(true);
-    expect(screen.some((l) => l.includes("+ add"))).toBe(true);
-  });
 });

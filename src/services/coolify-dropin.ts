@@ -267,7 +267,6 @@ export async function localDropIn(x: AppTarget): Promise<void> {
   }
 }
 
-/** No paths, hostnames or secrets: only versions, the failed step and Coolify's message. */
 export function issueUrl(o: { step: string; message: string; coolify: string; what: string }): string {
   const title = `Drop-in restore failed: ${o.step} (Coolify ${o.coolify})`;
   const body = [

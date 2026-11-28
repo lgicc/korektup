@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { DEV, HOST_SAFE, P, SSH_ALIAS } from "../constants.ts";
 import { REPO_HOME } from "../config/schema.ts";
 import { cfg, repoUrl, resticEnv, resticPath, saveConfig } from "../config/store.ts";
@@ -6,25 +6,13 @@ import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { sleep } from "../lib/format.ts";
 import { repo as repoInfo, repoCheck, type RepoStatus } from "../services/restic.ts";
-import { makeTmpDir } from "../system/fs.ts";
 import { act, must, run } from "../system/process.ts";
 import { record } from "../system/session.ts";
 import { CancelError, log, StepError, task } from "../ui/page.ts";
 import { confirm, input, select } from "../ui/widgets/index.ts";
-import { storeNewPassword } from "./password.ts";
+import { opensWith, storeNewPassword } from "./password.ts";
 import { regenerate } from "./state.ts";
 import { defineStep } from "./types.ts";
-
-/** The password goes to a private temp file, never onto the command line. */
-async function opensWith(pw: string): Promise<RepoStatus> {
-  const dir = await makeTmpDir();
-  try {
-    writeFileSync(`${dir}/try.pass`, pw, { mode: 0o600, flag: "wx" });
-    return await repoCheck(`${dir}/try.pass`);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 
 const RESTIC_ENTRIES = ["config", "keys", "snapshots", "index", "data", "locks"];
 
@@ -91,8 +79,8 @@ export async function offerTakeover(): Promise<void> {
     })),
     { label: t("steps.repo.separate"), value: "", hint: t("steps.repo.separateHint", { host: HOST_SAFE }) },
   ]);
-  // Continuing a server that backed up less than 36 h ago: it probably still runs. Both would then
-  // back up under one name (retention pauses until only one of them is left – see --retention-guard).
+  // A server that backed up less than 36 h ago probably still runs: both would then back up under
+  // one name (retention pauses until only one is left, see --retention-guard).
   const last = hosts.find((h) => h.name === choice)?.lastTime;
   if (choice && last && now - last < 36 * 3600) {
     log.warn(t("steps.repo.takeoverRecent", { host: choice, last: new Date(last * 1000).toLocaleString() }));

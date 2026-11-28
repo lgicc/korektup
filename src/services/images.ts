@@ -1,5 +1,6 @@
-import { IMAGE_TAG, P } from "../constants.ts";
+import { IMAGE_TAG } from "../constants.ts";
 import { isSafePath } from "../config/schema.ts";
+import { overlaps } from "../lib/paths.ts";
 import { clean } from "../lib/text.ts";
 import type { ContainerInfo } from "./scan.ts";
 
@@ -73,9 +74,6 @@ export function parseImages(text: string): ImageRecord[] {
   return res;
 }
 
-/** Where versions before image snapshots saved a self-built image inside the main snapshot. */
-export const tarOf = (r: { id: string }) => `${P.imagesDir}/${r.id.slice(7)}.tar`;
-
 export interface ImageSnap { id: string; hex: string; time: number }
 const IMAGE_FILE = /^\/([0-9a-f]{64})\.tar$/;
 
@@ -118,8 +116,6 @@ export function pinRef(r: ImageRecord): string | null {
   const repo = repoOf(r.ref);
   return r.digests.find((d) => repoOf(d) === repo) ?? r.digests[0]!;
 }
-
-const overlaps = (a: string, b: string) => b === "/" || a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
 
 /** Containers whose data lies in the restored paths, one per Coolify resource part. */
 export function relevantImages(records: ImageRecord[], roots: string[]): ImageRecord[] {

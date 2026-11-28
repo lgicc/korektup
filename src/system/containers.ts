@@ -1,10 +1,4 @@
-/**
- * Stopping and starting containers around a restore (backup.sh does the same around a backup).
- *
- * Every container korektup stops is written to /opt/korektup/stopped first and removed from it
- * once it runs again. If korektup is interrupted in between (crash, kill, reboot), the list
- * survives: the menu offers to start them, and the next backup.sh run starts them on its own.
- */
+/** Listed in /opt/korektup/stopped before stopping, so after a crash the menu or the next backup starts them again. */
 import { existsSync, writeFileSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { RE_CONTAINER } from "../config/schema.ts";

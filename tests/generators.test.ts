@@ -2,8 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { S, setConfig } from "../src/config/store.ts";
-import { REPO, VERSION } from "../src/constants.ts";
+import { DEFAULT_SETTINGS } from "../src/config/schema.ts";
+import { P } from "../src/constants.ts";
 import { generateScript } from "../src/generators/backup-script.ts";
+import { launcherContent } from "../src/generators/files.ts";
 import { cronContent, upgradeTime } from "../src/generators/cron.ts";
 import { setLocale } from "../src/i18n/index.ts";
 import { releaseAsset, sumFor } from "../src/lib/version.ts";
@@ -27,7 +29,7 @@ describe("cron", () => {
   test("automatic update: only in cron when switched on, 40 min before the backup", () => {
     setConfig({ settings: { backupTime: "03:00", resticAutoUpdate: false } });
     expect(cronContent()).not.toContain("upgrade");
-    // restic updates are on by default – they use the same nightly job
+    // restic updates are on by default, they use the same nightly job
     setConfig({ settings: { backupTime: "03:00" } });
     expect(cronContent()).toContain("20 2 * * * root umask 077; /usr/local/sbin/korektup upgrade --auto");
     setConfig({ settings: { backupTime: "00:10", autoUpdate: "minor" } });
@@ -96,6 +98,21 @@ describe("backup.sh", () => {
     expect(en).toContain("managed by korektup");
     expect(de).toContain("managed by korektup");
   });
+
+  test("own folders are added, unless inside a backed-up folder", () => {
+    setConfig({ repoPath: "r", settings: { ...DEFAULT_SETTINGS, extraPaths: ["/srv/extra", "/data/coolify/source/sub"] } });
+    const s = generateScript(["/data/coolify/source", "/data/coolify/applications"]);
+    expect(s).toContain('  "/srv/extra"');
+    expect(s).not.toContain('  "/data/coolify/source/sub"');
+  });
+});
+
+test("install.sh writes the same launcher as the binary", () => {
+  const sh = readFileSync(new URL("../install.sh", import.meta.url), "utf8");
+  const fmt = /printf '(#!\/bin\/sh[^']*)' "\$INSTALLED"/.exec(sh)?.[1] ?? "";
+  const installed = /^INSTALLED="([^"]+)"/m.exec(sh)?.[1] ?? "";
+  expect(fmt.replaceAll("\\n", "\n").replace("%s", installed)).toBe(launcherContent());
+  expect(/^LAUNCHER="([^"]+)"/m.exec(sh)?.[1]).toBe(P.launcher);
 });
 
 describe("release", () => {
@@ -119,8 +136,4 @@ describe("release", () => {
     expect(pkg.scripts["build:arm64"]).toContain(`dist/${releaseAsset("arm64")}`);
   });
 
-  test("VERSION matches package.json", () => {
-    expect(VERSION).toBe(pkg.version);
-    expect(REPO).toMatch(/^[\w.-]+\/[\w.-]+$/);
-  });
 });

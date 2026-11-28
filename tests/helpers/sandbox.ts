@@ -1,5 +1,5 @@
 /**
- * Runs the generated backup.sh for real – with fake restic/curl/ssh/hostname binaries in a temp dir.
+ * Runs the generated backup.sh for real, with fake restic/curl/ssh/hostname binaries in a temp dir.
  * Linux only (bash, flock, GNU date).
  */
 import { spawnSync } from "node:child_process";
@@ -31,10 +31,10 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     `if [[ "$1" == backup && -n "\${FAKE_BACKUP_FAILS:-}" ]]; then n=$(cat "${dir}/fails" 2>/dev/null || echo 0);`,
     `  if (( n < FAKE_BACKUP_FAILS )); then echo $((n + 1)) > "${dir}/fails"; echo "Fatal: unable to open repository: connection lost"; exit 1; fi; fi`,
     'case "$1" in',
-    // An image backup: runs the command after "--" like restic, FAKE_IMAGE_SNAPS → snapshots --tag korektup-image lists these
+    // An image backup: runs the command after "--" like restic; the host listing (snapshots without --tag) shows FAKE_IMAGE_SNAPS
     `  backup) if [[ "$2" == --help ]]; then if [[ -z "\${FAKE_NO_STDIN_CMD:-}" ]]; then echo "  --stdin-from-command"; fi; exit 0; fi;`,
     `          if [[ "$2" == --stdin-from-command ]]; then while [[ "$1" != -- ]]; do shift; done; shift; "$@" > "${dir}/image-stream" || exit 1; echo "snapshot 1mage000 saved"; exit 0; fi ;;`,
-    '  snapshots) if [[ "$*" == *korektup-image* ]]; then echo "[${FAKE_IMAGE_SNAPS:-}]"; exit "${FAKE_SNAPSHOTS_RC:-0}"; fi ;;',
+    '  snapshots) if [[ "$*" != *--tag* ]]; then echo "[${FAKE_IMAGE_SNAPS:-}]"; exit "${FAKE_SNAPSHOTS_RC:-0}"; fi ;;',
     "esac",
     'case "$1" in',
     // Progress like restic prints it with RESTIC_PROGRESS_FPS (status line + files being read).
@@ -106,7 +106,6 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     .replace('"/opt/korektup/space"', `"${dir}/space"`)
     .replace('"/opt/korektup/stopped"', `"${dir}/stopped"`)
     .replace('"/opt/korektup/images.tsv"', `"${dir}/images.tsv"`)
-    .replace('"/opt/korektup/images"', `"${dir}/images"`)
     .replace('"/opt/korektup/hooks"', `"${dir}/hooks"`)
     .replace('KOREKTUP_BIN="/opt/korektup/korektup"', `KOREKTUP_BIN="${bin}/korektup"`)
     .replace(/^RETRY_WAITS=\(.*$/m, "RETRY_WAITS=(0 0)")

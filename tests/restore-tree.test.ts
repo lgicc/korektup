@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { globEscape } from "../src/lib/shell.ts";
+import { within } from "../src/lib/paths.ts";
+import { dryRunDeletion, includeArgs, lsFileSize } from "../src/screens/restore.ts";
 import { mockRestoreItems, restoreItems } from "../src/services/restore-tree.ts";
 
 describe("restore tree", () => {
@@ -35,8 +38,34 @@ describe("restore tree", () => {
   });
 
   test("only what is in the snapshot; old snapshots without a container list still work", () => {
-    const r = restoreItems({ paths: ["/srv/x", "/var/lib/docker/volumes/v1/_data"], records: [], dirs: new Map(), tars: new Set(), own: [] });
+    const r = restoreItems({ paths: ["/srv/x", "/var/lib/docker/volumes/v1/_data"], records: [], dirs: new Map(), saved: new Set(), own: [] });
     expect(r.map((i) => i.path).sort()).toEqual(["/srv/x", "/var/lib/docker/volumes/v1/_data"]);
     expect(r.find((i) => i.path === "/srv/x")?.tree).toEqual(["Other paths"]);
+  });
+});
+
+describe("restore helpers", () => {
+  test("includes are literal paths", () => {
+    expect(includeArgs(["/data/a[1]", "/srv/*x"])).toEqual(["--include", "/data/a\\[1]", "--include", "/srv/\\*x"]);
+    expect(globEscape("/a?b\\c")).toBe("/a\\?b\\\\c");
+  });
+  test("within: the path itself or below, not a sibling with the same prefix", () => {
+    expect(within("/data/app", ["/data/app"])).toBe(true);
+    expect(within("/data/app/x", ["/data/app"])).toBe(true);
+    expect(within("/data/apple", ["/data/app"])).toBe(false);
+  });
+  test("dry-run deletions are read from restic -vv", () => {
+    const out = "restored  /data/app/a.txt with size 1 KiB\ndeleted   /data/app/new.log\nunchanged /data/app/b\ndeleted /data/app/dir with size 0 B\nSummary: ...";
+    expect(out.split("\n").map(dryRunDeletion).filter(Boolean)).toEqual(["/data/app/new.log", "/data/app/dir"]);
+  });
+  test("the restore size counts the files below the roots", () => {
+    const out = [
+      '{"struct_type":"snapshot","id":"x"}',
+      '{"name":"a","type":"file","path":"/data/app/a","size":100}',
+      '{"name":"d","type":"dir","path":"/data/app/d"}',
+      '{"name":"b","type":"file","path":"/data/app/d/b","size":50}',
+      '{"name":"c","type":"file","path":"/data/other/c","size":999}',
+    ];
+    expect(out.reduce((sum, l) => sum + lsFileSize(l, ["/data/app"]), 0)).toBe(150);
   });
 });

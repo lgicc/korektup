@@ -18,6 +18,8 @@ export interface Res { code: number; out: string; err: string }
 export interface RunOpts {
   input?: string; timeout?: number; onLine?: (l: string) => void; env?: Record<string, string>; signal?: AbortSignal;
   detached?: boolean;
+  /** false: stdout only goes to onLine, so a huge output is not held in memory. */
+  keepOut?: boolean;
 }
 
 export function run(cmd: string, args: string[], o: RunOpts = {}): Promise<Res> {
@@ -41,15 +43,23 @@ export function run(cmd: string, args: string[], o: RunOpts = {}): Promise<Res> 
     children.add(child);
     o.signal?.addEventListener("abort", () => { try { child.kill("SIGKILL"); } catch { /* already gone */ } }, { once: true });
     const timer = o.timeout ? setTimeout(() => { se += `\n${t("system.timeout", { s: Math.round(o.timeout! / 1000) })}`; child.kill("SIGKILL"); }, o.timeout) : null;
-    const feed = (b: Buffer, isOut: boolean) => {
+    const rest = { out: "", err: "" };
+    const lines = (text: string) => { if (o.onLine) for (const l of text.split(/\r?\n|\r/)) if (l.trim()) o.onLine(l); };
+    const feed = (b: Buffer, key: "out" | "err") => {
       const s = b.toString();
-      if (isOut) so += s; else se += s;
-      if (o.onLine) for (const l of s.split(/\r?\n|\r/)) if (l.trim()) o.onLine(l);
+      if (key === "err") se += s;
+      else if (o.keepOut !== false) so += s;
+      // a chunk can end in the middle of a line: that part waits for the next chunk
+      const text = rest[key] + s;
+      const cut = Math.max(text.lastIndexOf("\n"), text.lastIndexOf("\r"));
+      rest[key] = text.slice(cut + 1);
+      lines(text.slice(0, cut + 1));
     };
-    child.stdout?.on("data", (b: Buffer) => feed(b, true));
-    child.stderr?.on("data", (b: Buffer) => feed(b, false));
-    child.on("error", (e) => finish({ code: 127, out: so, err: se + e.message }));
-    child.on("close", (code, sig) => finish({ code: code ?? (sig ? 124 : 1), out: so, err: se }));
+    const flush = () => { lines(rest.out); lines(rest.err); rest.out = rest.err = ""; };
+    child.stdout?.on("data", (b: Buffer) => feed(b, "out"));
+    child.stderr?.on("data", (b: Buffer) => feed(b, "err"));
+    child.on("error", (e) => { flush(); finish({ code: 127, out: so, err: se + e.message }); });
+    child.on("close", (code, sig) => { flush(); finish({ code: code ?? (sig ? 124 : 1), out: so, err: se }); });
     child.stdin?.on("error", () => {});
     child.stdin?.end(o.input ?? "");
   });

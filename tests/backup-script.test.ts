@@ -1,7 +1,7 @@
-/** Runs the generated backup.sh for real (fake restic/curl). Linux only – skipped elsewhere. */
+/** Runs the generated backup.sh for real (fake restic/curl). Linux only, skipped elsewhere. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseProgress, parseState } from "../src/config/backup-state.ts";
 import { setLocale } from "../src/i18n/index.ts";
@@ -20,7 +20,7 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     const sb = make({ mailMode: "always" });
     const r = sb.run();
     expect(r.code).toBe(0);
-    expect(r.out).toContain("does not exist – skipped");
+    expect(r.out).toContain("does not exist, skipped");
     expect(parseState(sb.read("state"))).toMatchObject({ status: "ok", snapshot: "4f2a9c1e", snapshots: 2, message: "Backup successful" });
     const calls = sb.calls();
     const backup = calls.find((c) => c.startsWith("restic backup"))!;
@@ -86,11 +86,11 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(leftovers(sb)).toBe("");
   });
 
-  test("a network error is retried – the second attempt succeeds", () => {
+  test("a network error is retried, the second attempt succeeds", () => {
     const sb = make({ mailMode: "always" });
     const r = sb.run({ FAKE_BACKUP_FAILS: "1" });
     expect(r.code).toBe(0);
-    expect(r.out).toContain("Attempt 1 failed (exit code 1) – trying again in 0 s");
+    expect(r.out).toContain("Attempt 1 failed (exit code 1), trying again in 0 s");
     expect(sb.calls().filter((c) => c.startsWith("restic backup"))).toHaveLength(2);
     expect(parseState(sb.read("state"))).toMatchObject({ status: "ok", snapshot: "4f2a9c1e" });
     expect(mailBody(sb)).toContain("Attempt 1 failed"); // listed under warnings, but the result is ok
@@ -122,7 +122,7 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     const missing = path.join(sb.dir, "missing");
     const first = sb.run();
     expect(first.code).toBe(0);
-    expect(first.out).toContain(`${missing} does not exist – skipped (a warning follows`);
+    expect(first.out).toContain(`${missing} does not exist, skipped (a warning follows`);
     expect(first.out).not.toContain("WARNING: ");
     expect(parseState(sb.read("state"))!.status).toBe("ok");
     expect(existsSync(path.join(sb.dir, "mail.eml"))).toBe(false);
@@ -152,8 +152,8 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
       `bash "${d}/backup.sh"`,
     ].join("\n")], { env: { ...process.env, TMPDIR: d }, encoding: "utf8" });
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("is being updated – the backup starts as soon as the update has finished");
-    expect(r.stdout).toContain("Update finished – starting the backup");
+    expect(r.stdout).toContain("is being updated, the backup starts as soon as the update has finished");
+    expect(r.stdout).toContain("Update finished, starting the backup");
     expect(parseState(sb.read("state"))!.status).toBe("ok");
     expect(sb.calls().filter((c) => c.startsWith("restic backup"))).toHaveLength(1);
   });
@@ -302,7 +302,7 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(r.code).toBe(1);
     expect(sb.calls().some((c) => c.startsWith("restic backup"))).toBe(false);
     expect(sb.calls()).toContain("post fail");
-    expect(parseState(sb.read("state"))).toMatchObject({ status: "fail", message: "The own script pre-backup failed – no backup was made" });
+    expect(parseState(sb.read("state"))).toMatchObject({ status: "fail", message: "The own script pre-backup failed, no backup was made" });
   });
 
   test("a hook others can write is refused, never run", () => {
@@ -312,9 +312,15 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(r.code).toBe(1);
     expect(sb.calls()).not.toContain("ran");
     expect(r.out).toContain("is not run: it must be a regular, executable file owned by root");
+
+    const link = make({ mailMode: "off" });
+    hook(link, "target", `echo ran >> "${link.dir}/calls"`);
+    symlinkSync(path.join(link.dir, "hooks", "target"), path.join(link.dir, "hooks", "pre-backup"));
+    expect(link.run().code).toBe(1);
+    expect(link.calls()).not.toContain("ran");
   });
 
-  test("containers to stop: stopped before restic reads, started right after – before retention", () => {
+  test("containers to stop: stopped before restic reads, started right after, before retention", () => {
     const sb = make({ mailMode: "always", settings: { stopContainers: ["shop-db"] } });
     const r = sb.run();
     expect(r.code).toBe(0);
@@ -347,8 +353,6 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     const hex = "a".repeat(64);
     const sb = make({ mailMode: "always", settings: { saveImages: true } });
     const env = { FAKE_IDS: "abc123", FAKE_LOCAL: "1" };
-    mkdirSync(path.join(sb.dir, "images"));
-    writeFileSync(path.join(sb.dir, "images", hex + ".tar"), "tar of an older version");
     expect(sb.run(env).code).toBe(0);
     const calls = sb.calls();
     const img = calls.findIndex((c) => c.includes("--stdin-from-command"));
@@ -356,7 +360,6 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(sb.read("image-stream")).toBe("image save app:abc\n");
     const main = calls.findIndex((c) => c.startsWith("restic backup ") && c.includes(path.join(sb.dir, "data")));
     expect(img).toBeGreaterThan(main);
-    expect(existsSync(path.join(sb.dir, "images"))).toBe(false);
     expect(calls.findIndex((c) => c === "korektup --forget-images")).toBeLessThan(calls.findIndex((c) => c === "restic prune"));
     expect(mailBody(sb)).toContain("Files:          12 new");
     expect(mailBody(sb).match(/^ *Files:/gm)).toHaveLength(1);
@@ -463,7 +466,7 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
       `bash "${d}/backup.sh"`,
     ].join("\n")], { env: { ...process.env, TMPDIR: d }, encoding: "utf8" });
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("A restore is running – the backup starts as soon as it has finished");
+    expect(r.stdout).toContain("A restore is running, the backup starts as soon as it has finished");
     expect(parseState(sb.read("state"))!.status).toBe("ok");
   });
 
@@ -473,7 +476,7 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     const r = sb.run({ FAKE_BACKUP_RC: "3" });
     expect(r.code).toBe(0);
     expect(r.out).toContain("WARNUNG: ");
-    expect(r.out).toContain("existiert nicht – übersprungen");
+    expect(r.out).toContain("existiert nicht, übersprungen");
     expect(parseState(sb.read("state"))!.message).toBe("Backup mit Warnungen abgeschlossen");
     expect(sb.read("mail.eml")).toMatch(/^Subject: \[korektup\] WARNUNG - /m);
     const body = mailBody(sb);

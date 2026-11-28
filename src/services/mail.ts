@@ -1,6 +1,6 @@
 /**
  * E-mail via curl. The SMTP credentials only ever live in smtp.conf (root, 0600), which curl reads
- * with `-K` – never on a command line. TLS is always required (ssl-reqd).
+ * with `-K`, never on a command line. TLS is always required (ssl-reqd).
  */
 import { rmSync, writeFileSync } from "node:fs";
 import { DEV, HOST_SAFE, MARKER, P } from "../constants.ts";
@@ -12,7 +12,7 @@ import { act, type Res } from "../system/process.ts";
 
 export function smtpConf(m: MailCfg, password: string): string {
   const L = [
-    `# ${MARKER} – SMTP credentials, root only (0600)`,
+    `# ${MARKER}: SMTP credentials, root only (0600)`,
     `url = ${curlQuote(`${m.security === "tls" ? "smtps" : "smtp"}://${m.host}:${m.port}`)}`,
     "ssl-reqd",
   ];

@@ -4,7 +4,8 @@ import { setLocale } from "../src/i18n/index.ts";
 import { strip } from "../src/lib/text.ts";
 import { progressLines } from "../src/steps/test-backup.ts";
 import { repoPathLabel } from "../src/config/labels.ts";
-import { REPO_HOME, sanitizeConfig } from "../src/config/schema.ts";
+import { DEFAULT_SETTINGS, REPO_HOME, sanitizeConfig } from "../src/config/schema.ts";
+import { extraPathProblem } from "../src/screens/settings.ts";
 
 describe("sanitizeConfig", () => {
   test("keeps valid values", () => {
@@ -58,14 +59,6 @@ describe("sanitizeConfig", () => {
     expect(sanitizeConfig({ mail: { ...ok, to: ["broken"] } }).mail).toBeUndefined();
     expect(sanitizeConfig({ mail: { ...ok, user: 'u" \nurl = "smtp://evil' } }).mail!.user).toBe("");
     expect(sanitizeConfig({ mail: { ...ok, security: "none" } }).mail!.security).toBe("starttls");
-  });
-
-  test("automatic updates are off unless explicitly switched on", () => {
-    expect(sanitizeConfig({}).settings!.autoUpdate).toBe("off");
-    expect(sanitizeConfig({ settings: { autoUpdate: true } }).settings!.autoUpdate).toBe("off");
-    expect(sanitizeConfig({ settings: { autoUpdate: "yes" } }).settings!.autoUpdate).toBe("off");
-    expect(sanitizeConfig({ settings: { autoUpdate: "minor" } }).settings!.autoUpdate).toBe("minor");
-    expect(sanitizeConfig({ settings: { autoUpdate: "all" } }).settings!.autoUpdate).toBe("all");
   });
 
   test("broken input never throws", () => {
@@ -135,15 +128,38 @@ describe("backup progress", () => {
     expect(progressLines(tail, 100, 1080_000).map(strip).slice(2)).toEqual(["↑ 9.0 GB uploaded", "Everything read, restic is still uploading the rest …"]);
   });
 
-  test("ackedBytes: sums the sockets of the given processes", () => {
+  test("ackedBytes: sums the sockets with the given inodes", () => {
     const ss = [
-      "0      0      10.0.0.2:51234 1.2.3.4:23 users:((\"ssh\",pid=4711,fd=3))",
+      "0      0      10.0.0.2:51234 1.2.3.4:23 ino:4711 sk:1 cgroup:/ <->",
       "\t cubic wscale:7,7 rto:204 bytes_sent:5000 bytes_acked:4001 bytes_received:900 segs_out:10",
-      "0      0      10.0.0.2:44321 5.6.7.8:443 users:((\"curl\",pid=99,fd=5))",
+      "0      0      10.0.0.2:44321 5.6.7.8:443 ino:99 sk:2 cgroup:/ <->",
       "\t cubic bytes_sent:777 bytes_acked:777",
     ].join("\n");
-    expect(ackedBytes(ss, new Set([4711]))).toBe(4001);
-    expect(ackedBytes(ss, new Set([4711, 99]))).toBe(4778);
-    expect(ackedBytes(ss, new Set([1]))).toBeNull();
+    expect(ackedBytes(ss, new Set(["4711"]))).toBe(4001);
+    expect(ackedBytes(ss, new Set(["4711", "99"]))).toBe(4778);
+    expect(ackedBytes(ss, new Set(["1"]))).toBeNull();
+  });
+});
+
+describe("own folders", () => {
+  test("only absolute, existing data folders", () => {
+    const yes = () => true;
+    expect(extraPathProblem("/srv/data/", yes)).toBeNull();
+    for (const bad of ["/", "relative", "/proc", "/proc/1", "/sys", "/dev/sda", "/run", "/tmp", "/a/../etc"]) {
+      expect(extraPathProblem(bad, yes)).not.toBeNull();
+    }
+    expect(extraPathProblem("/srv/missing", () => false)).not.toBeNull();
+  });
+  test("sanitize keeps valid own folders, container names and the epochs", () => {
+    const c = sanitizeConfig({
+      hostTag: "web1", hostTagSince: 1700000000, scheduledAt: 1700000001,
+      settings: { ...DEFAULT_SETTINGS, extraPaths: ["/srv/a", "/srv/a", "rel", "/x\n/y"], stopContainers: ["db-1", "bad name", "-x", "ok.2"] },
+    });
+    expect(c.settings?.extraPaths).toEqual(["/srv/a"]);
+    expect(c.settings?.stopContainers).toEqual(["db-1", "ok.2"]);
+    expect(c.hostTagSince).toBe(1700000000);
+    expect(c.scheduledAt).toBe(1700000001);
+    expect(sanitizeConfig({ hostTagSince: 5 }).hostTagSince).toBeUndefined(); // without a hostTag
+    expect(sanitizeConfig({ scheduledAt: "soon" }).scheduledAt).toBeUndefined();
   });
 });

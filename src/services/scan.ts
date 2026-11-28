@@ -1,9 +1,6 @@
 /**
- * Groups what to back up like Coolify shows it (project › environment › resource), using the
- * labels Coolify puts on every container (coolify.projectName, …, see bootstrap/helpers/docker.php).
  * Folders inside /data/coolify/{applications,services,databases,backups} carry a `root`: that parent
- * is backed up as a whole and a deselected folder below it becomes an --exclude, so anything new
- * in there is backed up by default.
+ * is backed up as a whole and a deselected folder becomes an --exclude, so anything new is included.
  */
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync } from "node:fs";
@@ -12,6 +9,7 @@ import { isSafePath } from "../config/schema.ts";
 import { t, type MessageKey } from "../i18n/index.ts";
 import { sleep } from "../lib/format.ts";
 import { which } from "../lib/fsutil.ts";
+import { overlaps } from "../lib/paths.ts";
 import { clean } from "../lib/text.ts";
 import { run } from "../system/process.ts";
 
@@ -229,13 +227,7 @@ export async function dockerContainers(): Promise<{ containers: ContainerInfo[];
   return { containers: parseInspect(r.out), ok: r.code === 0 };
 }
 
-const overlaps = (a: string, b: string) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
-
-/**
- * The running containers whose data lies in `paths` – they must be stopped while it is restored:
- * a mount (volume or bind) inside or above one of the paths, or – for Coolify's per-resource
- * folders (/data/coolify/applications/<uuid>, …) – the containers of that resource.
- */
+/** Running containers with a mount inside or above `paths`, or that own a per-resource folder in them. */
 export function containersUsing(containers: ContainerInfo[], paths: string[]): string[] {
   const hit = new Set<string>();
   for (const c of containers) {
@@ -265,10 +257,6 @@ export async function containerChoices(): Promise<{ name: string; tree: string[]
       running: !!c.running,
     };
   }).sort((a, b) => a.tree.join("\0").localeCompare(b.tree.join("\0")) || a.name.localeCompare(b.name));
-}
-
-export async function scanPaths(): Promise<ScanItem[]> {
-  return (await scanAll()).items;
 }
 
 export async function scanAll(): Promise<{ items: ScanItem[]; docker: DockerRefs | null }> {
@@ -427,13 +415,8 @@ export const pathExcludes = (paths: string[], excluded: string[]) =>
   [...new Set(excluded)].filter((e) => paths.some((p) => e.startsWith(p.endsWith("/") ? p : p + "/"))).sort();
 
 /**
- * Reconciles a scan with the config (pure function, used by --rescan):
- * - new paths are added (if autoInclude and not deselected before); new folders inside a backed-up
- *   per-resource folder are backed up anyway – without autoInclude they are excluded instead
- * - vanished paths whose container/volume was deleted (`deleted`) are removed AND forgotten, so they
- *   are recognised again if they come back – no warning, the app is simply gone
- * - other vanished paths stay in the backup (`missing`): backup.sh skips them and only warns if
- *   they are still missing at the next backup
+ * Used by --rescan. Paths whose container/volume was deleted are removed and forgotten (new again if
+ * they return); other vanished paths stay, backup.sh warns only if they are still missing next time.
  */
 export function planRescan(
   conf: { paths: string[]; known: string[]; excluded: string[] },

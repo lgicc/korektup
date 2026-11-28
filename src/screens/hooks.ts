@@ -11,7 +11,7 @@ export type Hook = (typeof HOOKS)[number];
 
 export type HookState = "none" | "active" | "unsafe";
 
-/** Same rules as run_hook in backup.sh: regular file, executable, owned by root, no g/o write. */
+/** Must match run_hook in backup.sh: regular file (no symlink), executable, owned by root, no g/o write. */
 export function hookState(file: string): HookState {
   let st: ReturnType<typeof lstatSync>;
   try { st = lstatSync(file); } catch { return "none"; }
@@ -31,7 +31,7 @@ export function hooksSummary(): string {
 
 const template = (h: Hook) => [
   "#!/usr/bin/env bash",
-  `# korektup ${h} – ${t(h === "pre-backup" ? "settings.hooks.templatePre" : "settings.hooks.templatePost")}`,
+  `# korektup ${h}: ${t(h === "pre-backup" ? "settings.hooks.templatePre" : "settings.hooks.templatePost")}`,
   "# KOREKTUP_HOOK=pre-backup|post-backup  KOREKTUP_STATUS=ok|warn|fail  KOREKTUP_SNAPSHOT=<id>",
   "set -euo pipefail",
   "",

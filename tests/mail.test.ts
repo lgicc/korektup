@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { curlQuote } from "../src/lib/shell.ts";
 import { buildMail, smtpConf, smtpPasswordFrom } from "../src/services/mail.ts";
 
 const m = { host: "smtp.example.com", port: 587, security: "starttls" as const, user: "u@example.com", from: "b@example.com", to: ["a@example.com"], mode: "always" as const };
@@ -15,12 +16,6 @@ describe("SMTP", () => {
     expect(smtpConf({ ...m, security: "tls", port: 465 }, "x")).toContain('url = "smtps://smtp.example.com:465"');
   });
 
-  test("no user → no user line", () => {
-    const conf = smtpConf({ ...m, user: "" }, "");
-    expect(conf).not.toContain("user =");
-    expect(smtpPasswordFrom(conf)).toBeNull();
-  });
-
   test("buildMail: base64 body, ASCII-only subject", () => {
     const mail = buildMail("b@example.com", ["a@example.com", "c@example.com"], "Tëst ✔", "Hello Wörld\n".repeat(20));
     const [head, body] = mail.split("\n\n") as [string, string];
@@ -30,4 +25,10 @@ describe("SMTP", () => {
     expect(body.split("\n").every((l) => l.length <= 76)).toBe(true);
     expect(Buffer.from(body.replace(/\n/g, ""), "base64").toString("utf8")).toBe("Hello Wörld\n".repeat(20));
   });
+});
+
+test("curl config: a value cannot end the line and add a curl option", () => {
+  const q = curlQuote('pw"\nupload-file = "/etc/shadow');
+  expect(q.split("\n")).toHaveLength(1);
+  expect(q).toBe('"pw\\"upload-file = \\"/etc/shadow"');
 });

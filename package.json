@@ -16,7 +16,7 @@
     "build:local": "bun build src/main.ts --compile --outfile dist/korektup-local"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "1.4.5",
     "typescript": "^5.9.3"
   }
 }

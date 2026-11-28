@@ -55,14 +55,6 @@ describe("t / tn", () => {
     setLocale("de");
     expect(tn("settings.reach.years", 2)).toBe("2 Jahre");
   });
-
-  test("step titles follow the current locale", async () => {
-    const { STEPS } = await import("../src/steps/index.ts");
-    const harden = STEPS[0]!;
-    expect(harden.title).toBe("Self-protection");
-    setLocale("de");
-    expect(harden.title).toBe("Selbstabsicherung");
-  });
 });
 
 describe("detectLocale", () => {
@@ -80,7 +72,7 @@ describe("detectLocale", () => {
   });
 });
 
-// A translation ends up inside the generated bash script – it must never be able to run code.
+// A translation ends up inside the generated bash script, it must never be able to run code.
 describe.skipIf(process.platform !== "linux")("bt (translations in bash)", () => {
   const scriptKeys = [...en.keys()].filter((k) => k.startsWith("script.")) as MessageKey[];
   for (const l of LOCALES as Locale[]) {

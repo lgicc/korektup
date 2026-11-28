@@ -1,4 +1,3 @@
-/** To add a step: defineStep in a new file, its id in StepId (types.ts), steps.<id>.* in the locales, then list it here. */
 import { cron } from "./cron.ts";
 import { creds } from "./creds.ts";
 import { harden } from "./harden.ts";

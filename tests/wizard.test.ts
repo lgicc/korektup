@@ -142,12 +142,12 @@ describe("restore and uninstall (DEV)", () => {
     expect(s).toContain("Restored to the original place and verified");
   }, 120000);
 
-  test("uninstall: needs the confirmation word, removes schedule, keys and files – not the backups", () => {
+  test("uninstall: needs the confirmation word, removes schedule, keys and files, not the backups", () => {
     const o = scenario("uninstall");
     expect(o.result).toBe(true);
     const s = text(o);
     expect(s).toContain("Your backups on the Storage Box stay where they are.");
-    // the wrong word was rejected (the driver waited for "Please type exactly") – the right one accepted
+    // the wrong word was rejected (the driver waited for "Please type exactly"), the right one accepted
     expect(s).toContain('Type "uninstall" to remove korektup · uninstall');
     for (const f of ["/etc/cron.d/korektup", "/root/.ssh/storagebox", "/root/.config/restic/storagebox.pass", "/opt/korektup"]) {
       expect(s).toContain(`rm -rf ${f}`);

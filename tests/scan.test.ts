@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  bindCandidate, classify, dedupeNested, mockInput, pathExcludes, planRescan, removedWithApp, resourceOf, selectionToPaths, type ScanItem,
+  bindCandidate, classify, containersUsing, dedupeNested, mockInput, parseInspect, pathExcludes, planRescan, removedWithApp, resourceOf, selectionToPaths,
+  type ContainerInfo, type ScanItem,
 } from "../src/services/scan.ts";
 
 const item = (p: string, root?: string): ScanItem => ({ path: p, label: p, tree: ["G"], hint: "", root });
@@ -25,7 +26,7 @@ describe("scan", () => {
     expect(r.changed).toBe(true);
   });
 
-  test("without autoInclude new paths are only reported – again on the next run", () => {
+  test("without autoInclude new paths are only reported, again on the next run", () => {
     const r = planRescan({ paths: ["/a"], known: ["/a"], excluded: [] }, [item("/a"), item("/b")], false, () => true);
     expect(r.paths).toEqual(["/a"]);
     expect(r.known).toEqual(["/a"]);
@@ -87,7 +88,7 @@ describe("Coolify tree", () => {
   const items = classify(mockInput());
   const at = (p: string) => items.find((i) => i.path === p)!;
 
-  test("labels: project, environment, resource – only real Coolify resources", () => {
+  test("labels: project, environment, resource, only real Coolify resources", () => {
     const r = resourceOf({ "coolify.type": "database", "coolify.databaseUuid": "a1b2", "coolify.projectName": "shop", "coolify.environmentName": "production", "coolify.resourceName": "shop-db", "coolify.database.subType": "standalone-postgresql" });
     expect(r).toMatchObject({ kind: "database", uuid: "a1b2", project: "shop", env: "production", name: "shop-db", dbType: "postgresql" });
     expect(resourceOf({})).toBeNull();
@@ -161,5 +162,34 @@ describe("Coolify tree", () => {
     // all of one folder deselected → the folder is not backed up at all
     const noApps = selectionToPaths(items, (i) => !i.path.startsWith("/data/coolify/applications/"));
     expect(noApps.paths).not.toContain("/data/coolify/applications");
+  });
+});
+
+describe("containers", () => {
+  test("docker inspect lines: running state and all mount sources", () => {
+    const out = '/shop\tvolume::shop-data::/var/lib/docker/volumes/shop-data/_data;;bind::::/srv/media;;\t{"coolify.type":"application"}\ttrue\n/old\t\tnull\tfalse\n';
+    const [a, b] = parseInspect(out);
+    expect(a).toMatchObject({ name: "shop", running: true, volumes: ["shop-data"], binds: ["/srv/media"], sources: ["/var/lib/docker/volumes/shop-data/_data", "/srv/media"] });
+    expect(b).toMatchObject({ name: "old", running: false, sources: [] });
+  });
+  const C = (name: string, sources: string[], labels: Record<string, string> = {}, running = true): ContainerInfo =>
+    ({ name, labels, volumes: [], binds: [], sources, running });
+  const app = (uuid: string) => ({ "coolify.type": "application", "coolify.applicationUuid": uuid, "coolify.projectName": "shop", "coolify.resourceName": "x" });
+  const list = [
+    C("shop", ["/var/lib/docker/volumes/shop/_data"], app("k8s3j2wq")),
+    C("blog", ["/var/lib/docker/volumes/blog/_data"], app("x7d1m0pa")),
+    C("nc", ["/srv/nextcloud"]),
+    C("stopped", ["/srv/nextcloud"], {}, false),
+  ];
+  test("a mount inside or above a restored path; stopped containers and unrelated paths hit nothing", () => {
+    expect(containersUsing(list, ["/var/lib/docker/volumes/shop/_data"])).toEqual(["shop"]);
+    expect(containersUsing(list, ["/srv/nextcloud/data"])).toEqual(["nc"]);
+    expect(containersUsing(list, ["/var/lib/docker/volumes"])).toEqual(["blog", "shop"]);
+    expect(containersUsing(list, ["/etc/nginx"])).toEqual([]);
+  });
+  test("Coolify's per-resource folder belongs to the resource's containers", () => {
+    expect(containersUsing(list, ["/data/coolify/applications/k8s3j2wq"])).toEqual(["shop"]);
+    expect(containersUsing(list, ["/data/coolify/applications"])).toEqual(["blog", "shop"]);
+    expect(containersUsing(list, ["/data/coolify/databases"])).toEqual([]);
   });
 });

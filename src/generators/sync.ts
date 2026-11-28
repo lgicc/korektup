@@ -1,6 +1,6 @@
 /**
  * Keeps generated files in line with the config. Only touches files that korektup created itself
- * (recognised by MARKER) and that already exist – it never creates them on its own.
+ * (recognised by MARKER) and that already exist, it never creates them on its own.
  */
 import { existsSync } from "node:fs";
 import { MARKER, P } from "../constants.ts";

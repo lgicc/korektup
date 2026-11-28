@@ -1,8 +1,3 @@
-/**
- * A password is never simply thrown away: an existing repository gets the new one as an extra
- * key before the old key is removed (rotateKey), otherwise the old file is kept as
- * storagebox.pass.bak-<time>.
- */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -46,7 +41,8 @@ const samePassword = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-async function opensRepo(pw: string): Promise<RepoStatus> {
+/** The password goes to a private temp file, never onto the command line. */
+export async function opensWith(pw: string): Promise<RepoStatus> {
   if (DEV) return { state: "error", wrongPassword: true };
   const dir = await makeTmpDir();
   // repoCheck() replaces repo.info; a failed test must not blank the dashboard's snapshot info.
@@ -67,7 +63,7 @@ export async function verifyPassword(): Promise<void> {
   const pw = (await input({ message: t("steps.password.verifyInput"), mask: true })).trim();
   if (!pw) throw new CancelError();
   const same = samePassword(pw, stored);
-  const st = await task(t("steps.repo.checking"), () => (same ? repoCheck() : opensRepo(pw)), { transient: true });
+  const st = await task(t("steps.repo.checking"), () => (same ? repoCheck() : opensWith(pw)), { transient: true });
   if (same) {
     if (st.state === "done") log.ok(t("steps.password.verifyOk"));
     else if (st.state === "ready") log.ok(t("steps.password.verifyStoredOnly"));
@@ -95,10 +91,8 @@ export function currentKeyId(json: string): string | null {
 }
 
 /**
- * Changes the password inside the repository without a moment in which only an unsaved password
- * opens it: the new password is written to disk first, added as a second key and tested; only
- * once it is the stored password is the old key removed. Any failure leaves the old password
- * working. Returns true if the old key is gone (the old password opens nothing any more).
+ * Never a moment in which only an unsaved password opens the repository: the new one is stored,
+ * added as a second key and tested before the old key goes. True if the old key is gone.
  */
 async function rotateKey(pw: string, oldPw: string): Promise<boolean> {
   const bin = resticPath() ?? "restic";
@@ -125,13 +119,7 @@ async function rotateKey(pw: string, oldPw: string): Promise<boolean> {
   return removed;
 }
 
-/**
- * Stores a new password safely. Depending on the repository:
- * - exists and opens with the stored password → changed in the repository too (backups stay readable)
- * - does not exist yet, or the stored password is wrong anyway → the file is replaced
- * - cannot be checked (network, …) → refused, so a working password is never lost by accident
- * The old file is always kept as a backup copy.
- */
+/** Changed in the repository when it opens, refused when it cannot be checked; the old password is always kept. */
 export async function storeNewPassword(pw: string, repoState?: RepoStatus) {
   const st = repoState ?? (await task(t("steps.repo.checking"), () => repoCheck(), { transient: true }));
   const old = storedPassword();
@@ -144,8 +132,7 @@ export async function storeNewPassword(pw: string, repoState?: RepoStatus) {
     if (await rotateKey(pw, old)) log.sub(c.gray(t("steps.password.oldKeyRemoved")));
     return;
   }
-  // Repository not created yet, or the stored password does not open it (e.g. it belongs to
-  // another repository): the old one is kept as a copy, it may still be needed elsewhere.
+  // the stored password may belong to another repository, so it is kept as a copy
   await backupPasswordFile();
   await writeFileAct(P.passFile, pw, 0o600);
 }

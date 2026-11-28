@@ -1,19 +1,46 @@
 import { describe, expect, test } from "bun:test";
 import { setConfig } from "../src/config/store.ts";
 import { HETZNER_FINGERPRINTS } from "../src/constants.ts";
-import { buildSshBlock, configIdentityFiles, mergeSshConfig, parseFingerprints, sshBlock } from "../src/services/ssh.ts";
+import { buildSshBlock, configIdentityFiles, mergeSshConfig, parseDf, parseFingerprints, readBoxSpace, sshBlock } from "../src/services/ssh.ts";
 
 const prep = () => setConfig({ host: "u1.your-storagebox.de", user: "u1", port: 23, repoPath: "restic-coolify" });
 
-test("configIdentityFiles", () => {
+test("configIdentityFiles: only what ssh would use for this host", () => {
   const cfgText = [
+    "IdentityFile /root/.ssh/global",
     "Host box",
+    "  HostName u1.your-storagebox.de",
     "  IdentityFile ~/.ssh/keys/box_ed25519",
     "  identityfile=\"/opt/keys/hetzner\"",
     "  IdentityFile %d/.ssh/other # comment",
-    "  User u1",
+    "Host *.your-storagebox.de !u2.your-storagebox.de",
+    "  IdentityFile /root/.ssh/wild",
+    "Host github.com",
+    "  IdentityFile /root/.ssh/github",
+    "Match host u1.your-storagebox.de",
+    "  IdentityFile /root/.ssh/match",
   ].join("\n");
-  expect(configIdentityFiles(cfgText)).toEqual(["/root/.ssh/keys/box_ed25519", "/opt/keys/hetzner", "/root/.ssh/other"]);
+  expect(configIdentityFiles(cfgText, "u1.your-storagebox.de")).toEqual([
+    "/root/.ssh/global", "/root/.ssh/keys/box_ed25519", "/opt/keys/hetzner", "/root/.ssh/other", "/root/.ssh/wild",
+  ]);
+  expect(configIdentityFiles(cfgText, "u2.your-storagebox.de")).toEqual(["/root/.ssh/global"]);
+});
+
+describe("Storage Box space", () => {
+  test("parseDf reads the last df -h line", () => {
+    expect(parseDf("Filesystem Size Used Avail Use% Mounted on\nu123 1.0T 184G 840G 18% /home\n"))
+      .toEqual({ size: "1.0T", used: "184G", avail: "840G", percent: 18 });
+  });
+  test("garbage is refused", () => {
+    expect(parseDf("")).toBeNull();
+    expect(parseDf("Permission denied")).toBeNull();
+    expect(parseDf("u1 1T 2G $(rm) 5% /")).toBeNull();
+  });
+  test("readBoxSpace reads what backup.sh stores", () => {
+    expect(readBoxSpace("1700000000 1.0T 184G 840G 18%\n")).toEqual({ at: 1700000000, size: "1.0T", used: "184G", avail: "840G", percent: 18 });
+    expect(readBoxSpace("")).toBeNull();
+    expect(readBoxSpace("x 1T 1G 1G 1%")).toBeNull();
+  });
 });
 
 describe("host key", () => {

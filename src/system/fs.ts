@@ -26,7 +26,7 @@ export async function writeFileAct(file: string, content: string, mode: number, 
 
 /**
  * Creates a directory or checks an existing one: it must be a real directory owned by root.
- * A foreign or symlinked directory is NOT taken over silently – otherwise another user could
+ * A foreign or symlinked directory is NOT taken over silently, otherwise another user could
  * later swap files in it that root executes.
  */
 export async function secureDir(dir: string, mode = 0o700) {

@@ -3,7 +3,7 @@ import { t, type MessageKey } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { relTime } from "../lib/format.ts";
 import { dumpsSeen, readCoolifyBackups, type DbBackup } from "../services/coolify-backups.ts";
-import { covered, scanPaths } from "../services/scan.ts";
+import { covered, scanAll } from "../services/scan.ts";
 import { emit, log, task, withPage } from "../ui/page.ts";
 import { pressEnter } from "../ui/widgets/index.ts";
 
@@ -14,7 +14,7 @@ export const frequencyLabel = (f: string) =>
 
 export function korektupState(b: DbBackup, inBackup: boolean, seen: number): string {
   if (!inBackup) return c.gray(t("databases.korektup.notInBackup"));
-  if (b.last?.status !== "success") return c.gray("–");
+  if (b.last?.status !== "success") return c.gray("-");
   return b.last.time <= seen ? c.green(t("databases.korektup.saved")) : t("databases.korektup.pending");
 }
 
@@ -27,13 +27,13 @@ function lines(b: DbBackup, name: string, inBackup: boolean, seen: number): stri
   return [
     `   ${mark} ${c.bold(name)}${b.type ? c.gray(` · ${b.type}`) : ""}`,
     `       ${c.gray(t("databases.coolify"))} ${plan} · ${b.last?.status === "failed" ? c.red(last) : last}`,
-    `       ${c.gray(t("databases.korektupLabel"))} ${b.enabled ? korektupState(b, inBackup, seen) : c.gray("–")}`,
+    `       ${c.gray(t("databases.korektupLabel"))} ${b.enabled ? korektupState(b, inBackup, seen) : c.gray("-")}`,
   ];
 }
 
 export const databasesView = () => withPage(t("databases.title"), async () => {
   // a fresh scan: it names the dump folders after their Coolify resource
-  const [list, items] = await task(t("databases.loading"), () => Promise.all([readCoolifyBackups(), scanPaths()]), { transient: true });
+  const [list, items] = await task(t("databases.loading"), () => Promise.all([readCoolifyBackups(), scanAll().then((r) => r.items)]), { transient: true });
   if (!list) {
     log.info(t("script.msg.dumpsUnreadable"));
   } else if (!list.length) {

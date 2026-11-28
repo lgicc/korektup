@@ -3,7 +3,7 @@ import { readBackupState } from "../config/backup-state.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
 import { clean } from "../lib/text.ts";
-import { scanPaths } from "../services/scan.ts";
+import { scanAll } from "../services/scan.ts";
 import { CancelError, emit, hasPageContent, log, StepError, task } from "../ui/page.ts";
 import { confirm } from "../ui/widgets/index.ts";
 import { dependents, STEPS, stepById } from "./index.ts";
@@ -31,7 +31,7 @@ export async function refresh(o: { invalidate?: StepId[] | "all"; scan?: boolean
   if (o.invalidate === "all") netCache.clear();
   else for (const id of o.invalidate ?? []) netCache.delete(id);
   await task(t("steps.common.checking"), async (tc) => {
-    if (o.scan || (!scan.items.length && !o.offline)) { tc.detail(t("steps.common.scanning")); scan.items = await scanPaths(); }
+    if (o.scan || (!scan.items.length && !o.offline)) { tc.detail(t("steps.common.scanning")); scan.items = (await scanAll()).items; }
     backup.state = readBackupState();
     for (const s of STEPS) { tc.detail(s.title); status.set(s.id, await evaluate(s, !!o.offline)); }
   }, { transient: true });

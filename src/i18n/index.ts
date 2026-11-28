@@ -1,7 +1,4 @@
-/**
- * en.json defines every key (a typo in t("…") is a compile error); other locales must match it
- * (type below and tests/i18n.test.ts). Plurals: `one`/`other` children, used via tn(key, count).
- */
+/** en.json defines every key; other locales must match it (type below, tests/i18n.test.ts). */
 import de from "./de.json";
 import en from "./en.json";
 

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, writeSync } from "node:fs";
 import { DEV, P } from "../constants.ts";
 import { readBackupState, runningBackup, type BackupProgress } from "../config/backup-state.ts";
 import { retentionLabel } from "../config/labels.ts";
@@ -131,13 +131,22 @@ export const testBackup = defineStep({
         while (i < out.length) { tc.detail(out[i]!); lines.push(out[i++]!); }
         return { code: 0, out: "", err: "" };
       }
-      if (!existsSync(P.log)) writeFileSync(P.log, "", { mode: 0o600 });
+      let fd: number | null = null;
+      try { fd = openSync(P.log, "a", 0o600); } catch { /* shown on screen anyway */ }
       const poll = setInterval(() => { const p = runningBackup(); tc.extra(p ? progressLines(p, logWidth() - 4) : []); }, 500);
       try {
         return await run("bash", [P.script], {
-          onLine: (l) => { const x = clean(l); tc.detail(x); lines.push(x); try { appendFileSync(P.log, x + "\n"); } catch { /* ignore */ } },
+          onLine: (l) => {
+            const x = clean(l);
+            tc.detail(x);
+            lines.push(x);
+            if (fd !== null) try { writeSync(fd, x + "\n"); } catch { /* ignore */ }
+          },
         });
-      } finally { clearInterval(poll); }
+      } finally {
+        clearInterval(poll);
+        if (fd !== null) closeSync(fd);
+      }
     });
     const re = interesting();
     for (const l of lines.filter((x) => re.test(x.replace(/^\[[^\]]*\] /, ""))).slice(-8)) log.sub(c.gray(l));

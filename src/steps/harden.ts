@@ -1,6 +1,6 @@
 /** Never installs over a NEWER installed version: going back is a deliberate choice (Settings → Version). */
 import { existsSync, lchownSync } from "node:fs";
-import { DEV, P, VERSION } from "../constants.ts";
+import { COMPILED, DEV, P, VERSION } from "../constants.ts";
 import { launcherContent } from "../generators/files.ts";
 import { t } from "../i18n/index.ts";
 import { c } from "../lib/colors.ts";
@@ -8,7 +8,7 @@ import { octal } from "../lib/format.ts";
 import { readSafe, sha } from "../lib/fsutil.ts";
 import { cmpVer, isPlainVersion } from "../lib/version.ts";
 import { run as runCmd } from "../system/process.ts";
-import { installable, installSelf, selfPath, selfSha } from "../services/self.ts";
+import { installSelf, selfSha } from "../services/self.ts";
 import { chmodAct, writeFileAct } from "../system/fs.ts";
 import { exposed, insecurePath, permProblems, SECRETS } from "../system/security.ts";
 import { record } from "../system/session.ts";
@@ -24,7 +24,7 @@ async function installedVersion(): Promise<string | null> {
 }
 
 async function installedIsNewer(): Promise<string | null> {
-  if (!installable() || selfPath() === P.installExe || selfSha() === sha(P.installExe)) return null;
+  if (!COMPILED || process.execPath === P.installExe || selfSha() === sha(P.installExe)) return null;
   const v = await installedVersion();
   return v && cmpVer(VERSION, v) < 0 ? v : null;
 }
@@ -37,7 +37,7 @@ export const harden = defineStep({
     if (!existsSync(P.installExe) || !existsSync(P.launcher)) return { state: "ready", note: t("steps.harden.notInstalled") };
     if (readSafe(P.launcher) !== launcherContent()) return { state: "warn", note: t("steps.harden.launcherOld") };
     const newer = await installedIsNewer();
-    if (!newer && installable() && selfPath() !== P.installExe && selfSha() !== sha(P.installExe)) {
+    if (!newer && COMPILED && process.execPath !== P.installExe && selfSha() !== sha(P.installExe)) {
       return { state: "warn", note: t("steps.harden.copyDiffers") };
     }
     const bad = permProblems();
@@ -46,8 +46,8 @@ export const harden = defineStep({
     return { state: "done", note: t("steps.harden.done", { dir: P.installDir }) };
   },
   async run(auto) {
-    const self = selfPath();
-    if (!installable()) {
+    const self = process.execPath;
+    if (!COMPILED) {
       log.dev(t("steps.harden.devSourceMode", { file: P.installExe }));
     } else if (self !== P.installExe && (await installedIsNewer())) {
       log.warn(t("steps.harden.newerKept", { running: VERSION, installed: (await installedVersion()) ?? "?" }));
@@ -67,7 +67,7 @@ export const harden = defineStep({
       await chmodAct(f, m);
       log.ok(t("steps.harden.permFixed", { file: f, mode: octal(m) }));
     }
-    if (installable() && self !== P.installExe && insecurePath(self)) {
+    if (COMPILED && self !== P.installExe && insecurePath(self)) {
       log.warn(t("steps.harden.startedFileInsecure", { file: self }));
       log.info(t("steps.harden.deleteStarted"));
     }
