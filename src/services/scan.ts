@@ -56,10 +56,18 @@ export function bindCandidate(src: string): boolean {
   return true;
 }
 
-export function resourceOf(labels: Record<string, string>): Resource | null {
+// Coolify up to 4.3.x labels only the numeric coolify.<kind>Id; the uuid is in coolify.name
+// ("<uuid>" for apps, "<part>-<uuid>" for service parts) or, for databases, the container name.
+function legacyUuid(kind: Resource["kind"], labels: Record<string, string>, container?: string): string {
+  const name = labels["coolify.name"] ?? container ?? "";
+  if (kind === "service") return name.slice(name.lastIndexOf("-") + 1);
+  return name.replace(/-pr-\d+$/, "").replace(/-\d{6,}$/, "");
+}
+
+export function resourceOf(labels: Record<string, string>, container?: string): Resource | null {
   const kind = labels["coolify.type"];
   if (kind !== "application" && kind !== "service" && kind !== "database") return null;
-  const uuid = labels[`coolify.${kind}Uuid`] ?? "";
+  const uuid = labels[`coolify.${kind}Uuid`] ?? legacyUuid(kind, labels, container);
   const project = labels["coolify.projectName"] ?? "";
   if (!SAFE_NAME.test(uuid) || !project) return null;
   const pr = Number(labels["coolify.pullRequestId"] ?? 0);
@@ -73,7 +81,7 @@ export function resourceOf(labels: Record<string, string>): Resource | null {
   };
 }
 
-const isCoolifyItself = (c: ContainerInfo) => /^coolify(-|$)/.test(c.name) && !resourceOf(c.labels);
+const isCoolifyItself = (c: ContainerInfo) => /^coolify(-|$)/.test(c.name) && !resourceOf(c.labels, c.name);
 
 const groupName = {
   coolify: () => t("services.scan.tree.coolify"),
@@ -103,7 +111,7 @@ export function classify(input: ScanInput): ScanItem[] {
   const owner = new Map<string, { res: Resource | null; coolify: boolean; users: string[] }>(); // volume name / bind source → owner
   const dbContainers: { name: string; res: Resource }[] = [];
   for (const c of input.containers) {
-    const res = resourceOf(c.labels);
+    const res = resourceOf(c.labels, c.name);
     if (res && !byUuid.has(res.uuid)) byUuid.set(res.uuid, res);
     if (res && (res.kind === "database" || res.dbType || DB_RE.test(c.name))) dbContainers.push({ name: c.name, res });
     for (const key of [...c.volumes.map((v) => `v:${v}`), ...c.binds.map((b) => `b:${b}`)]) {
@@ -229,7 +237,7 @@ export function containersUsing(containers: ContainerInfo[], paths: string[]): s
   for (const c of containers) {
     if (!c.running) continue;
     if ((c.sources ?? []).some((s) => paths.some((p) => overlaps(s, p)))) { hit.add(c.name); continue; }
-    const res = resourceOf(c.labels);
+    const res = resourceOf(c.labels, c.name);
     if (!res) continue;
     for (const p of paths) {
       // the folder above /data/coolify (or itself): every resource's configuration comes back
@@ -244,7 +252,7 @@ export function containersUsing(containers: ContainerInfo[], paths: string[]): s
 export async function containerChoices(): Promise<{ name: string; tree: string[]; hint: string; db: boolean; running: boolean }[]> {
   const { containers } = await dockerContainers();
   return containers.map((c) => {
-    const res = resourceOf(c.labels);
+    const res = resourceOf(c.labels, c.name);
     return {
       name: c.name,
       tree: res ? resourceTree(res) : [isCoolifyItself(c) ? groupName.coolify() : groupName.other()],

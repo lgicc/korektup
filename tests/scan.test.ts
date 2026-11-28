@@ -95,6 +95,27 @@ describe("Coolify tree", () => {
     expect(resourceOf({ "coolify.type": "proxy", "coolify.projectName": "x" })).toBeNull();
   });
 
+  test("Coolify 4.3 labels (numeric id, uuid in coolify.name)", () => {
+    const labels = {
+      "coolify.applicationId": "14", "coolify.name": "roeody3ewwqlidu8em9llnwn", "coolify.type": "application",
+      "coolify.projectName": "jomawo-app", "coolify.environmentName": "production", "coolify.resourceName": "s3-storage",
+    };
+    const name = "roeody3ewwqlidu8em9llnwn-195048302257";
+    expect(resourceOf(labels, name)).toMatchObject({ kind: "application", uuid: "roeody3ewwqlidu8em9llnwn", name: "s3-storage" });
+    expect(resourceOf({ ...labels, "coolify.name": undefined! }, name)?.uuid).toBe("roeody3ewwqlidu8em9llnwn");
+    const svc = { "coolify.type": "service", "coolify.serviceId": "3", "coolify.name": "minio-xkxgfxevxsimydpfht6xgxzi", "coolify.projectName": "p" };
+    expect(resourceOf(svc)?.uuid).toBe("xkxgfxevxsimydpfht6xgxzi");
+    const db = { "coolify.type": "database", "coolify.projectName": "p", "coolify.database.subType": "standalone-postgresql" };
+    expect(resourceOf(db, "a1b2c3d4")?.uuid).toBe("a1b2c3d4");
+
+    const tree = classify({
+      coolifyDirs: [{ name: "applications", subdirs: ["roeody3ewwqlidu8em9llnwn"] }], dumpDirs: [], coolifyDumpDirs: [],
+      volumes: [{ name: "roeody3ewwqlidu8em9llnwn-rustfs-data", mountpoint: "/var/lib/docker/volumes/roeody3ewwqlidu8em9llnwn-rustfs-data/_data" }],
+      containers: [{ name, labels, volumes: ["roeody3ewwqlidu8em9llnwn-rustfs-data"], binds: [] }],
+    });
+    expect(tree.map((i) => i.tree)).toEqual([["jomawo-app", "production", "s3-storage · App"], ["jomawo-app", "production", "s3-storage · App"]]);
+  });
+
   test("folders are grouped under the resource that uses them", () => {
     expect(at("/data/coolify/applications/k8s3j2wq").tree).toEqual(["shop", "production", "shop-frontend · App"]);
     expect(at("/data/coolify/applications/k8s3j2wq").root).toBe("/data/coolify/applications");
