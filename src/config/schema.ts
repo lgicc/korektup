@@ -12,6 +12,8 @@ export interface Settings {
   excludes: string[];
   extraPaths: string[];
   stopContainers: string[];
+  /** docker save the images built on this server (no registry digest) into every backup */
+  saveImages: boolean;
   checkPercent: number; // 0 = off, otherwise check x % of the data once a week (rotating through all data)
   /** "minor": only within the current major version. */
   autoUpdate: "off" | "minor" | "all";
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   excludes: ["node_modules", ".git", "cache", ".cache"],
   extraPaths: [],
   stopContainers: [],
+  saveImages: false,
   checkPercent: 5,
   autoUpdate: "off",
   resticAutoUpdate: true,
@@ -123,6 +126,7 @@ export function sanitizeConfig(raw: unknown): Config {
     stopContainers: Array.isArray(s.stopContainers)
       ? [...new Set(s.stopContainers.filter((x): x is string => typeof x === "string" && RE_CONTAINER.test(x)))].slice(0, 50)
       : [],
+    saveImages: s.saveImages === true,
     checkPercent: clampInt(s.checkPercent, 0, 100, d.checkPercent),
     autoUpdate: s.autoUpdate === "minor" || s.autoUpdate === "all" ? s.autoUpdate : "off",
     resticAutoUpdate: typeof s.resticAutoUpdate === "boolean" ? s.resticAutoUpdate : d.resticAutoUpdate,

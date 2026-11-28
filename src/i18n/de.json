@@ -274,6 +274,9 @@
       "stopFailed": "Container {name} konnte nicht gestoppt werden – er wird im laufenden Betrieb gesichert",
       "stopped": "Für das Backup gestoppt: {names}",
       "started": "Wieder gestartet: {names}",
+      "imageNoSpace": "Image {image} nicht gesichert: zu wenig freier Speicherplatz",
+      "imageSaveFailed": "Image {image} konnte nicht gesichert werden (docker save)",
+      "imagesSaved": "Selbst gebaute Images gesichert: {n} neu oder geändert",
       "leftoverStarted": "Container gestartet, die ein abgebrochener Lauf gestoppt gelassen hatte: {names}",
       "waitingForRestore": "Eine Wiederherstellung läuft – das Backup startet, sobald sie fertig ist"
     },
@@ -723,6 +726,7 @@
       "version": "Version",
       "recovery": "Notfalldaten",
       "extraPaths": "Eigene Ordner",
+      "saveImages": "Selbst gebaute Images sichern",
       "stopContainers": "Während Backup stoppen",
       "hooks": "Eigene Skripte"
     },
@@ -814,6 +818,9 @@
     },
     "resticUpdate": {
       "on": "automatisch (nachts)"
+    },
+    "saveImages": {
+      "on": "an (auf diesem Server gebaute Images, braucht Speicherplatz)"
     },
     "uninstall": {
       "value": "korektup von diesem Server entfernen"

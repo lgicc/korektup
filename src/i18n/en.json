@@ -274,6 +274,9 @@
       "stopFailed": "Container {name} could not be stopped – it is backed up while running",
       "stopped": "Stopped for the backup: {names}",
       "started": "Started again: {names}",
+      "imageNoSpace": "Image {image} not saved: not enough free disk space for it",
+      "imageSaveFailed": "Image {image} could not be saved (docker save)",
+      "imagesSaved": "Self-built images saved: {n} new or changed",
       "leftoverStarted": "Started containers an interrupted run had left stopped: {names}",
       "waitingForRestore": "A restore is running – the backup starts as soon as it has finished"
     },
@@ -724,6 +727,7 @@
       "recovery": "Recovery info",
       "extraPaths": "Own folders",
       "stopContainers": "Stop during backup",
+      "saveImages": "Save self-built images",
       "hooks": "Own scripts"
     },
     "keep": {
@@ -814,6 +818,9 @@
     },
     "resticUpdate": {
       "on": "automatically (nightly)"
+    },
+    "saveImages": {
+      "on": "on (images built on this server, needs disk space)"
     },
     "uninstall": {
       "value": "remove korektup from this server"

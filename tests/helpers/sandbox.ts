@@ -52,12 +52,19 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
   ].join("\n"));
   fake("ssh", `echo "Filesystem Size Used Avail Use% Mounted on"; echo "u1 100G 10G 90G 10% /home"`);
   fake("hostname", "echo test-host");
-  // docker: FAKE_RUNNING=false → the container is not running; FAKE_START_RC → docker start fails
+  // docker: FAKE_RUNNING=false → the container is not running; FAKE_START_RC → docker start fails;
+  // FAKE_IDS → docker ps lists these containers (one fake rustfs container in the image list);
+  // FAKE_LOCAL=1 → its image was built on the server (no digest); FAKE_SIZE → image size in bytes
   fake("docker", [
     `echo "docker $*" >> "${dir}/calls"`,
     'case "$1" in',
-    '  inspect) echo "${FAKE_RUNNING:-true}" ;;',
+    '  ps) if [[ -n "${FAKE_IDS:-}" ]]; then echo "$FAKE_IDS"; fi ;;',
+    `  inspect) if [[ "$3" == c* ]]; then printf 'c\\t/rustfs-1\\trustfs/rustfs:latest\\tsha256:%s\\ttrue\\tp\\tprod\\ts3\\t/data;;\\n' "$(printf 'a%.0s' {1..64})";`,
+    '           else echo "${FAKE_RUNNING:-true}"; fi ;;',
+    `  image) if [[ -n "\${FAKE_LOCAL:-}" ]]; then printf 'i\\tsha256:%s\\t\\tapp:abc\\t%s\\n' "$(printf 'a%.0s' {1..64})" "\${FAKE_SIZE:-1000}"; exit 0; fi;
+           printf 'i\\tsha256:%s\\trustfs/rustfs@sha256:%s\\trustfs/rustfs:latest\\n' "$(printf 'a%.0s' {1..64})" "$(printf 'd%.0s' {1..64})" ;;`,
     '  start) exit "${FAKE_START_RC:-0}" ;;',
+    '  save) echo "image $*" > "$3" ;;',
     "esac",
     "exit 0",
   ].join("\n"));
@@ -86,6 +93,8 @@ export function sandbox(o: { mailMode?: "always" | "problems" | "off"; paths?: s
     .replace('"/opt/korektup/checked"', `"${dir}/checked"`)
     .replace('"/opt/korektup/space"', `"${dir}/space"`)
     .replace('"/opt/korektup/stopped"', `"${dir}/stopped"`)
+    .replace('"/opt/korektup/images.tsv"', `"${dir}/images.tsv"`)
+    .replace('"/opt/korektup/images"', `"${dir}/images"`)
     .replace('"/opt/korektup/hooks"', `"${dir}/hooks"`)
     .replace('KOREKTUP_BIN="/opt/korektup/korektup"', `KOREKTUP_BIN="${bin}/korektup"`)
     .replace(/^RETRY_WAITS=\(.*$/m, "RETRY_WAITS=(0 0)")

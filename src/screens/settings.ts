@@ -95,6 +95,7 @@ export async function editSettings(initial: Settings, o: { saveLabel: string; fu
     { id: "ex", label: t("settings.fields.excludes"), section: t("settings.sections.content"), value: () => tn("settings.excludes.count", draft.excludes.length) },
     { id: "extra", label: t("settings.fields.extraPaths"), value: () => (draft.extraPaths.length ? tn("settings.extra.count", draft.extraPaths.length) : c.gray(t("settings.extra.none"))) },
     { id: "stop", label: t("settings.fields.stopContainers"), value: () => (draft.stopContainers.length ? tn("settings.stop.count", draft.stopContainers.length) : c.gray(t("settings.stop.off"))) },
+    { id: "saveImages", label: t("settings.fields.saveImages"), value: () => (draft.saveImages ? t("settings.saveImages.on") : t("common.off")), adjust: () => { draft.saveImages = !draft.saveImages; } },
     ...(o.full ? [{ id: "hooks", label: t("settings.fields.hooks"), value: hooksSummary }] : []),
     { id: "check", label: t("settings.fields.check"), value: () => (draft.checkPercent ? t("settings.check.on", { percent: draft.checkPercent }) : t("common.off")), adjust: (d) => { draft.checkPercent = cycle(CHECKS, CHECKS.includes(draft.checkPercent) ? draft.checkPercent : 5, d); } },
     { id: "update", label: t("settings.fields.autoUpdate"), section: t("settings.sections.updates"), value: () => autoUpdateLabel(draft.autoUpdate), adjust: (d) => { draft.autoUpdate = cycle(UPDATES, draft.autoUpdate, d); } },

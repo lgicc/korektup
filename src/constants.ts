@@ -47,6 +47,9 @@ export const P = {
   /** Storage Box disk space ("<epoch> <size> <used> <avail> <use%>", by backup.sh and the menu) */
   space: `${INSTALL_DIR}/space`,
   stopped: `${INSTALL_DIR}/stopped`,
+  /** Image of every container at backup time, written by backup.sh into each snapshot (see services/images.ts) */
+  images: `${INSTALL_DIR}/images.tsv`,
+  imagesDir: `${INSTALL_DIR}/images`,
   hooksDir: `${INSTALL_DIR}/hooks`,
   resticBin: "/usr/local/bin/restic",
   coolify: "/data/coolify",

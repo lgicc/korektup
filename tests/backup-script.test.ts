@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs
 import path from "node:path";
 import { parseProgress, parseState } from "../src/config/backup-state.ts";
 import { setLocale } from "../src/i18n/index.ts";
+import { parseImages, pinRef } from "../src/services/images.ts";
 import { leftovers, mailBody, sandbox, type Sandbox } from "./helpers/sandbox.ts";
 
 const boxes: Sandbox[] = [];
@@ -327,6 +328,48 @@ describe.skipIf(process.platform !== "linux")("backup.sh (real run with fake res
     expect(existsSync(path.join(sb.dir, "stopped"))).toBe(false);
     expect(r.out).toContain("Stopped for the backup: shop-db");
     expect(r.out).toContain("Started again: shop-db");
+  });
+
+  test("the image of every container goes into the snapshot (an empty list when there are none)", () => {
+    const sb = make({ mailMode: "off" });
+    expect(sb.run({ FAKE_IDS: "abc123" }).code).toBe(0);
+    const list = parseImages(sb.read("images.tsv"));
+    expect(list).toHaveLength(1);
+    expect(pinRef(list[0]!)).toBe(`rustfs/rustfs@sha256:${"d".repeat(64)}`);
+    expect(sb.calls().find((c) => c.startsWith("restic backup"))).toContain(path.join(sb.dir, "images.tsv"));
+
+    const empty = make({ mailMode: "off" });
+    expect(empty.run().code).toBe(0);
+    expect(empty.read("images.tsv")).toBe("korektup-images\t1\n");
+  });
+
+  test("self-built images: saved by tag, not again when unchanged, stale ones removed, off = folder gone", () => {
+    const sb = make({ mailMode: "off", settings: { saveImages: true } });
+    const env = { FAKE_IDS: "abc123", FAKE_LOCAL: "1" };
+    const tar = path.join(sb.dir, "images", "a".repeat(64) + ".tar");
+    expect(sb.run(env).code).toBe(0);
+    expect(sb.read(`images/${"a".repeat(64)}.tar`)).toContain(`save -o ${tar}.tmp app:abc`);
+    expect(sb.calls().find((c) => c.startsWith("restic backup"))).toContain(path.join(sb.dir, "images"));
+
+    mkdirSync(path.join(sb.dir, "images"), { recursive: true });
+    writeFileSync(path.join(sb.dir, "images", "b".repeat(64) + ".tar"), "old");
+    rmSync(path.join(sb.dir, "calls"));
+    expect(sb.run(env).code).toBe(0);
+    expect(sb.calls().some((c) => c.startsWith("docker save"))).toBe(false);
+    expect(existsSync(path.join(sb.dir, "images", "b".repeat(64) + ".tar"))).toBe(false);
+    expect(existsSync(tar)).toBe(true);
+
+    const full = make({ mailMode: "off", settings: { saveImages: true } });
+    const r = full.run({ ...env, FAKE_SIZE: String(1e18) });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("Image app:abc not saved: not enough free disk space");
+    expect(parseState(full.read("state"))!.status).toBe("warn");
+
+    const off = make({ mailMode: "off" });
+    mkdirSync(path.join(off.dir, "images"));
+    expect(off.run(env).code).toBe(0);
+    expect(existsSync(path.join(off.dir, "images"))).toBe(false);
+    expect(off.calls().find((c) => c.startsWith("restic backup"))!.split(" ")).not.toContain(path.join(off.dir, "images"));
   });
 
   test("containers are started again also when restic fails", () => {

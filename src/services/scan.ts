@@ -32,6 +32,7 @@ export interface ContainerInfo {
   name: string; labels: Record<string, string>; volumes: string[]; binds: string[];
   sources?: string[];
   running?: boolean;
+  image?: string; imageId?: string;
 }
 
 export interface Resource { kind: "application" | "service" | "database"; uuid: string; project: string; env: string; name: string; dbType?: string; part?: string; pr?: number }
@@ -195,11 +196,12 @@ const subdirs = (dir: string): string[] => {
 export function parseInspect(out: string): ContainerInfo[] {
   const containers: ContainerInfo[] = [];
   for (const line of out.split("\n")) {
-    const [rawName, mounts, json, running] = line.split("\t");
+    const [rawName, mounts, json, running, image, imageId] = line.split("\t");
     if (!rawName || mounts === undefined) continue;
     let labels: Record<string, string> = {};
     try { const l = JSON.parse(json || "null"); if (l && typeof l === "object") labels = l as Record<string, string>; } catch { /* no labels */ }
-    const c: ContainerInfo = { name: clean(rawName.replace(/^\//, "")), labels, volumes: [], binds: [], sources: [], running: running?.trim() === "true" };
+    const c: ContainerInfo = { name: clean(rawName.replace(/^\//, "")), labels, volumes: [], binds: [], sources: [], running: running?.trim() === "true",
+      image: image?.trim() || undefined, imageId: imageId?.trim() || undefined };
     for (const m of mounts.split(";;").filter(Boolean)) {
       const [type, vname, src] = m.split("::");
       if (type === "volume" && vname) c.volumes.push(vname);
@@ -220,8 +222,8 @@ export async function dockerContainers(): Promise<{ containers: ContainerInfo[];
   const ps = await run("docker", ["ps", "-aq"], { timeout: 15000 });
   const ids = ps.out.split(/\s+/).filter((x) => /^[0-9a-f]+$/.test(x));
   if (!ids.length) return { containers: [], ok: ps.code === 0 };
-  // One line per container: name, mounts, labels as JSON (JSON never contains a raw tab or newline), running.
-  const r = await run("docker", ["inspect", "--format", "{{.Name}}\t{{range .Mounts}}{{.Type}}::{{.Name}}::{{.Source}};;{{end}}\t{{json .Config.Labels}}\t{{.State.Running}}", ...ids], { timeout: 30000 });
+  // One line per container: name, mounts, labels as JSON (JSON never contains a raw tab or newline), running, image, image id.
+  const r = await run("docker", ["inspect", "--format", "{{.Name}}\t{{range .Mounts}}{{.Type}}::{{.Name}}::{{.Source}};;{{end}}\t{{json .Config.Labels}}\t{{.State.Running}}\t{{.Config.Image}}\t{{.Image}}", ...ids], { timeout: 30000 });
   return { containers: parseInspect(r.out), ok: r.code === 0 };
 }
 
