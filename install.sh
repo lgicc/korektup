@@ -8,12 +8,20 @@ set -euo pipefail
 
 REPO="lgicc/korektup"
 INSTALLED="/opt/korektup/korektup"
+LAUNCHER="/usr/local/sbin/korektup"
 # Must match RELEASE_PUBKEY in src/keys.ts (checked by the tests).
 RELEASE_PUBKEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAvK3HTZUSIuMPewG6itECu8Tp8s3srWZhTKryXEkFaQY=
 -----END PUBLIC KEY-----'
 
 say()  { printf '  %s\n' "$*"; }
+# Must match launcherContent() in src/generators/files.ts (checked by the tests).
+write_launcher() {
+  mkdir -p "$(dirname "$LAUNCHER")"
+  printf '#!/bin/sh\n# korektup launcher (managed by korektup)\nexec %s "$@"\n' "$INSTALLED" >"$LAUNCHER.tmp"
+  chmod 700 "$LAUNCHER.tmp"
+  mv -f "$LAUNCHER.tmp" "$LAUNCHER"
+}
 die()  { printf '  \033[31m✘\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Linux" ] || die "Linux servers only."
@@ -38,6 +46,7 @@ fi
 
 if [ -x "$INSTALLED" ] && [ -z "${KOREKTUP_VERSION:-}" ] && "$INSTALLED" --help 2>/dev/null | grep -q upgrade; then
   say "korektup is already installed – running upgrade."
+  write_launcher
   "$INSTALLED" upgrade
   [ -n "${KOREKTUP_NO_START:-}" ] && exit 0
   [ -e /dev/tty ] || exit 0
@@ -68,15 +77,25 @@ say "✔ Signature ok"
 say "✔ SHA256 ok"
 chmod 700 "$TMP/$ASSET"
 
-if [ -n "${KOREKTUP_NO_START:-}" ]; then
+# A first install goes straight to /opt/korektup, so the command exists even if the setup is
+# quit early. An existing copy is left to the setup, which asks before replacing it.
+START="$TMP/$ASSET"
+if [ -n "${KOREKTUP_NO_START:-}" ] || [ ! -e "$INSTALLED" ]; then
+  if [ -L /opt/korektup ]; then die "/opt/korektup is a symlink, aborted, nothing was installed."; fi
   mkdir -p -m 700 /opt/korektup
   install -o root -g root -m 0700 "$TMP/$ASSET" "$INSTALLED"
-  say "✔ installed to $INSTALLED – start the setup with: $INSTALLED"
+  write_launcher
+  START="$INSTALLED"
+  say "✔ installed to $INSTALLED"
+fi
+
+if [ -n "${KOREKTUP_NO_START:-}" ]; then
+  say "Start the setup with: korektup"
   exit 0
 fi
 
 # With "curl | bash" stdin is the pipe, the TUI needs the terminal.
 [ -e /dev/tty ] || die "No terminal found. Please run it interactively via SSH."
-say "Starting setup – on first start the program installs itself to /opt/korektup."
+say "Starting setup."
 # Not via exec: the trap cleans up the download afterwards.
-"$TMP/$ASSET" </dev/tty >/dev/tty 2>&1
+"$START" </dev/tty >/dev/tty 2>&1

@@ -4,7 +4,7 @@ import { t } from "../i18n/index.ts";
 import { bq, shq } from "../lib/shell.ts";
 
 export function launcherContent(): string {
-  return `#!/bin/sh\n# korektup – launcher (${MARKER})\nexec ${shq(P.installExe)} "$@"\n`;
+  return `#!/bin/sh\n# korektup launcher (${MARKER})\nexec ${shq(P.installExe)} "$@"\n`;
 }
 
 export function envContent(): string {

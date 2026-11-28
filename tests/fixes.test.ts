@@ -6,8 +6,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { foreignActivity, GUARD_WINDOW } from "../src/commands/guard.ts";
 import { DEFAULT_SETTINGS, sanitizeConfig } from "../src/config/schema.ts";
+import { P } from "../src/constants.ts";
 import { cfg, setConfig } from "../src/config/store.ts";
 import { checkParts, generateScript } from "../src/generators/backup-script.ts";
+import { launcherContent } from "../src/generators/files.ts";
 import { RELEASE_PUBKEY } from "../src/keys.ts";
 import { curlQuote, globEscape } from "../src/lib/shell.ts";
 import { dryRunDeletions, includeArgs, lsTotal, within } from "../src/screens/restore.ts";
@@ -197,4 +199,12 @@ test("install.sh verifies with the same release key as the binary", () => {
   const m = /RELEASE_PUBKEY='([^']*)'/.exec(sh);
   expect(m?.[1]?.trim()).toBe(RELEASE_PUBKEY.trim());
   expect(sh).toContain("openssl pkeyutl -verify -pubin");
+});
+
+test("install.sh writes the same launcher as the binary", () => {
+  const sh = readFileSync(new URL("../install.sh", import.meta.url), "utf8");
+  const fmt = /printf '(#!\/bin\/sh[^']*)' "\$INSTALLED"/.exec(sh)?.[1] ?? "";
+  const installed = /^INSTALLED="([^"]+)"/m.exec(sh)?.[1] ?? "";
+  expect(fmt.replaceAll("\\n", "\n").replace("%s", installed)).toBe(launcherContent());
+  expect(/^LAUNCHER="([^"]+)"/m.exec(sh)?.[1]).toBe(P.launcher);
 });
